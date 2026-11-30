@@ -1,0 +1,65 @@
+{
+  "format_version": 1,
+  "source_sha256": "0095b035f1456166966909ccd21350654b0a75ee32001014572b56bf1d50497f",
+  "title": "Hand-authored setup sample",
+  "scenes": [
+    {
+      "id": "setup",
+      "teaching_goal": "Check appearance, movement, and a title transition.",
+      "source_ranges": [
+        {
+          "start_line": 1,
+          "end_line": 5
+        }
+      ],
+      "required_claims": [
+        "A blue circle appears.",
+        "The circle moves right.",
+        "The title changes to Rendering works.",
+        "This is a hand-authored installation check."
+      ],
+      "entities": [
+        {
+          "id": "circle",
+          "label": "Blue circle"
+        },
+        {
+          "id": "title",
+          "label": "Setup title"
+        },
+        {
+          "id": "caption",
+          "label": "Installation check caption"
+        }
+      ],
+      "events": [
+        {
+          "id": "appear",
+          "description": "Show the circle, title, and installation-check caption.",
+          "entity_ids": [
+            "circle",
+            "title",
+            "caption"
+          ],
+          "on_screen_text": "Pakshi setup test; Hand-authored installation check"
+        },
+        {
+          "id": "move",
+          "description": "Move the circle right.",
+          "entity_ids": [
+            "circle"
+          ],
+          "on_screen_text": "Hand-authored installation check"
+        },
+        {
+          "id": "finish",
+          "description": "Change the title after movement.",
+          "entity_ids": [
+            "title"
+          ],
+          "on_screen_text": "Rendering works"
+        }
+      ]
+    }
+  ]
+}

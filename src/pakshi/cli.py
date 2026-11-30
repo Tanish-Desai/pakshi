@@ -6,6 +6,7 @@ from pathlib import Path
 
 from pakshi.plan import check_plan
 from pakshi.source import prepare_source
+from pakshi.render import render_run
 
 
 def main() -> None:
@@ -17,6 +18,10 @@ def main() -> None:
     prepare.add_argument("run_dir", type=Path)
     check = commands.add_parser("check-plan", help="Check a run's plan against its saved source")
     check.add_argument("run_dir", type=Path)
+    render = commands.add_parser("render", help="Render inspected scenes.py using MainScene")
+    render.add_argument("run_dir", type=Path)
+    render.add_argument("--code-reviewed", action="store_true", help="Confirm scenes.py was inspected before execution")
+    render.add_argument("--timeout", type=int, default=300, help="Maximum render seconds (default: 300)")
     args = parser.parse_args()
     try:
         if args.command == "prepare":
@@ -25,6 +30,10 @@ def main() -> None:
         elif args.command == "check-plan":
             check_plan(args.run_dir)
             print("Plan structure and source references are valid. Claims still need review.")
+        elif args.command == "render":
+            video = render_run(args.run_dir, code_reviewed=args.code_reviewed, timeout=args.timeout)
+            print(f"Rendered {video}")
+            print("Review the video for readability, event order, and fidelity to the source.")
         else:
             parser.print_help()
     except (OSError, ValueError) as error:
