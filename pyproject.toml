@@ -1,0 +1,20 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "pakshi"
+version = "0.1.0"
+description = "A local experiment turning Markdown study notes into Manim explanations"
+readme = "README.md"
+requires-python = ">=3.12,<3.13"
+dependencies = []
+
+[project.optional-dependencies]
+render = ["manim>=0.19,<0.23"]
+
+[project.scripts]
+pakshi = "pakshi.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
