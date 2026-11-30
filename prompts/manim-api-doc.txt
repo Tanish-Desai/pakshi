@@ -1,0 +1,225 @@
+[MANIM API REFERENCE — COMMUNITY 0.22.1]
+
+Use only the APIs shown below. Simplify unfamiliar effects rather than
+inventing functions. Output one self-contained Python file, without fences.
+
+1. IMPORTS AND ENTRY POINT
+
+Use explicit imports. Remove unused names.
+
+from manim import (
+    Scene, VGroup, Text, Rectangle, RoundedRectangle, Circle,
+    Dot, Line, Arrow, DashedLine,
+    Create, Write, FadeIn, FadeOut, Transform, MoveAlongPath,
+    LEFT, RIGHT, UP, DOWN, WHITE, BLUE, GREEN, YELLOW, RED,
+    linear,
+)
+
+class MainScene(Scene):
+    def construct(self):
+        self.camera.background_color = "#000000"
+        # Build and animate the reviewed plan here.
+
+Do not read files, access networks, execute commands, or change global config.
+Use Text; do not use Tex or MathTex.
+
+2. COORDINATES AND POSITIONING
+
+Coordinates are [x, y, z]. Keep z = 0.
+The default 16:9 frame is approximately:
+    x: -7.11 to 7.11
+    y: -4.0 to 4.0
+Leave margins of at least 0.4 units.
+
+obj.move_to([x, y, 0])          # Set position immediately.
+obj.shift(RIGHT * 2)           # Offset position immediately.
+obj.next_to(other, RIGHT, buff=0.5)
+group.arrange(DOWN, buff=0.3)
+
+obj.get_center()
+obj.get_left()
+obj.get_right()
+obj.get_top()
+obj.get_bottom()
+
+These getters return coordinates suitable for arrow endpoints and paths.
+
+Important: position a label beside its node using next_to(...).
+move_to(node) places the label ON the node and can cause overlap.
+Moving objects only 0.1–0.4 units apart does not separate ordinary text.
+
+3. TEXT AND SHAPES
+
+label = Text("Primary", font_size=22, color=GREEN)
+caption = Text(
+    "First line\nSecond line",
+    font_size=24,
+    color=WHITE,
+)
+
+Text does not automatically wrap. Insert explicit newlines.
+Use smaller headings around 30 and node labels around 22 as starting sizes.
+
+box = RoundedRectangle(
+    width=2.0,
+    height=0.9,
+    corner_radius=0.08,
+    stroke_color=GREEN,
+    stroke_width=2,
+    fill_opacity=0,
+)
+
+rectangle = Rectangle(width=3, height=2, color=BLUE)
+circle = Circle(radius=0.4, color=YELLOW)
+marker = Dot([0, 0, 0], radius=0.08, color=YELLOW)
+
+obj.set_color(BLUE)
+shape.set_fill(BLUE, opacity=0.15)
+shape.set_stroke(BLUE, width=2)
+
+Constructing an object does NOT display it.
+
+4. GROUPING A NODE
+
+box = RoundedRectangle(
+    width=2, height=0.9, corner_radius=0.08,
+    stroke_color=GREEN, stroke_width=2, fill_opacity=0,
+)
+label = Text("Primary", font_size=22, color=GREEN)
+label.move_to(box.get_center())
+primary = VGroup(box, label)
+primary.move_to([0, 0, 0])
+
+Create and manipulate this as ONE group:
+    self.play(Create(primary), run_time=0.8)
+
+VGroup groups vector objects such as shapes, Text, and other VGroups.
+Do not add the same shape/label separately and then animate a duplicate group
+containing those same objects.
+
+5. CONNECTIONS
+
+connection = Arrow(
+    primary.get_right(),
+    replica.get_left(),
+    buff=0.08,
+    color=BLUE,
+    stroke_width=2,
+)
+
+path = Line(start_point, end_point)
+
+dashed = DashedLine(
+    primary.get_right(),
+    replica.get_left(),
+    dash_length=0.15,
+    color=YELLOW,
+    stroke_width=2,
+)
+dashed.add_tip(tip_length=0.15)
+
+Use buff, NOT buffer_length.
+Arrows are drawn objects; they do not automatically follow moving nodes.
+Create connections after positioning their endpoints.
+
+6. DISPLAY, REMOVE, AND WAIT
+
+self.add(obj)                    # Show immediately.
+self.remove(obj)                 # Remove immediately.
+self.play(Create(shape), run_time=0.8)
+self.play(Write(text), run_time=0.8)
+self.play(FadeIn(obj), run_time=0.5)
+self.play(FadeOut(obj), run_time=0.5)
+self.wait(3)                     # Hold the current composition.
+self.clear()                     # Remove everything immediately.
+
+Objects remain visible until removed or faded out.
+There is no need for an animation to keep an object on screen.
+
+Multiple arguments to one self.play(...) run together:
+    self.play(Create(node), Create(connection), run_time=0.8)
+
+Separate self.play(...) calls run sequentially.
+
+7. ANIMATE POSITION CHANGES
+
+# First make the marker visible.
+self.play(FadeIn(marker), run_time=0.3)
+
+# Then move it.
+self.play(
+    marker.animate.move_to(primary.get_center()),
+    run_time=1,
+)
+
+# Or move along a path at constant speed.
+path = Line(primary.get_right(), replica.get_left())
+marker.move_to(path.get_start())
+self.add(marker)
+self.play(
+    MoveAlongPath(marker, path),
+    run_time=1,
+    rate_func=linear,
+)
+self.remove(marker)
+
+The path itself need not be displayed.
+Do not call MoveTo(...); use obj.animate.move_to(...).
+Do not put immediate setters such as obj.move_to(...) directly in self.play.
+
+8. CHANGE EXISTING TEXT
+
+replacement = Text("New primary", font_size=22, color=GREEN)
+replacement.move_to(label.get_center())
+self.play(Transform(label, replacement), run_time=0.7)
+
+After Transform, label is still the visible object and Python reference.
+replacement describes its target appearance; it is not the visible reference.
+Use label for subsequent changes or removal.
+
+Do not call Text.set_text(...).
+Do not use Transform(obj, None) for removal; use FadeOut(obj).
+Do not use Transform(obj, obj); it produces no meaningful change.
+
+9. DRAWING AND PACING CONVENTIONS
+
+- Draw parent containers before children: Region, then AZs, then DB nodes.
+- Introduce the application first as the graph's starting node.
+- Introduce each subsequent node together with its first relevant connection.
+- Keep future nodes hidden until relevant.
+- Preserve useful diagrams across related events.
+- Use a black background, thin outlines, restrained colours, and plain captions.
+- Keep diagrams and captions in separate areas.
+- Keep captions still while the viewer reads them.
+
+Example rhythm:
+    # Draw the relevant diagram portion.
+    self.play(Create(node), Create(connection), run_time=0.8)
+    self.wait(0.7)
+
+    # Explain it, then provide time to read BEFORE mechanism motion.
+    self.play(FadeIn(caption), run_time=0.45)
+    self.wait(4)
+
+    # Animate the mechanism while keeping the explanation visible.
+    self.play(
+        marker.animate.move_to(destination),
+        run_time=1,
+    )
+    self.wait(1)
+
+Begin each section with a brief orientation pause.
+Adjust reading holds to text length; do not rely on waits only AFTER motion.
+
+10. FINAL SELF-CHECK BEFORE RETURNING CODE
+
+- MainScene(Scene) exists.
+- Every imported or called API comes from this reference.
+- No RunMobjects, MoveTo, set_text, or buffer_length.
+- Objects are displayed before they move.
+- Nodes, arrows, and labels have distinct, deliberate positions.
+- Replaced labels use the original Transform reference afterward.
+- Old objects are removed deliberately between unrelated scenes.
+- Every reviewed-plan event and important qualification is represented.
+- Captions have reading pauses before mechanism motion.
+- Return Python only. Do not execute it.
