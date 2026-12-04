@@ -14,3 +14,8 @@ minimum holds, fade-only exits, entity lifetimes, likely code bypasses,
 changed-scene review selection, and omitted video hold frames. These tests use
 synthetic logs and require no Manim. The separate rendered helper check is
 documented in `examples/presentation/README.md`.
+
+Storyboard report checks cover declared treatment totals/longest text sequences,
+missing fields, invalid durations/forms/IDs, historical-version rejection, and
+source-hash binding. A structurally valid report does not judge the form's
+teaching value, enforce animation quotas, or verify factual support.

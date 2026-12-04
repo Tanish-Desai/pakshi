@@ -1,6 +1,6 @@
 # <Video title>
 
-- **Format:** storyboard-v1
+- **Format:** storyboard-v2
 - **Status:** draft
 - **Scope:** <full chapter or excerpt; exclusions>
 - **Source:** `source.md`, `source.json`
@@ -40,17 +40,22 @@
 - **Static/omitted:** <what stays still or is left out and why>
 - **Opening state:** <all visible objects and caption, or empty>
 
-| Entity ID | Exact label / appearance | Parent or attachment | Enter | Exit / carry |
+| Entity ID | Exact label / appearance | Parent or attachment | Enter beat / method | Exit beat / method or carry |
 |---|---|---|---|---|
-| <id> | <label, or none; connector/highlight style> | <ID or none> | <beat ID> | <beat ID or destination scene and reason> |
+| <id> | <label, or none; connector/highlight style> | <ID or none> | <beat ID; draw, fade, or type> | <beat ID; fade, or destination scene and reason> |
 
 ### Beat <scene_id>.<name>
 
 - **Intent / evidence:** <what to notice; claims and source ranges, or presentation only>
 - **Before:** <required visible state>
+- **Choice:** <mechanism|relationship|comparison|text|transition> — <why this form instead of an alternative>
+- **Visual evidence:** <source-supported relationship/change/consequence the viewer sees; for text, why motion adds little or is unsupported>
+- **Estimated seconds:** <positive number for total beat time including typing/reading/action/transition, counted once>
 - **Caption:** "<exact text>", `keep`, or `clear`
 - **Sequence:** <ordered actions; initial pause; caption appearance; minimum
-  static reading hold; action duration; settling hold; deliberate removals>
+  static reading hold AFTER appearance/typing completes; action duration;
+  settling hold; faded removals. For comparisons, define visible headers first,
+  then type rows in reading order.>
 - **After:** <resulting visible state and caption>
 
 Repeat beats as needed; avoid a second explanation hidden in stage directions.
@@ -64,6 +69,8 @@ composition holds through the cut or fades away.
 ## Review
 
 - **Review record:** <relative path; source/storyboard hashes recorded there>
+- **Explanation review:** <missed visual opportunities, decorative motion and unsupported implications reconsidered; corrections>
+- **Duration signals:** <report path; discuss estimates and longest text/comparison sequence; no animation quota>
 - **Open issues:** <issues or none>
 - **Ready for code generation:** no — <what remains>
 

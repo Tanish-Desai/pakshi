@@ -3,6 +3,11 @@
 This small, opt-in layer controls presentation of ordinary Manim objects. It
 does not choose the explanation, interpret the storyboard, or replace Manim.
 
+First review the [storyboard's explanation choices](storyboard.md): mechanism,
+relationship, comparison, text or transition, with a concrete reason and visible
+evidence. Good typing/fades cannot fix a mechanism reduced to a feature table.
+Use Comparison only when the reviewed lesson calls for comparison. The planning
+duration report is a review signal, not a target for how much motion to add.
 It requires the existing `render` dependency extra. Older chapter runs remain
 reproducible with their original code.
 

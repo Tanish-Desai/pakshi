@@ -1,5 +1,10 @@
 # Scene plan format, version 1
 
+This remains the CLI's JSON compatibility format. New planning uses
+`prompts/plan.txt` and [storyboard v2](storyboard.md); derive JSON from the reviewed
+storyboard if needed rather than writing another explanation independently.
+The earlier JSON prompt is preserved as `prompts/plan-v1.txt`.
+
 Save each experiment in its own run folder. First prepare the chapter:
 
 ```bash

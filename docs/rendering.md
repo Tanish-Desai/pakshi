@@ -4,14 +4,20 @@ The prompts are plain files for use by the assistant in chat. The CLI does not
 call a model or generate plan/code automatically.
 
 1. Prepare a new run with `pakshi prepare SOURCE RUN_DIR`.
-2. Give the assistant `prompts/plan.txt`, `docs/scene-plan.md`, and the run's
-   saved `source.md` and `source.json`. Save the resulting `plan.json` in the run.
-3. Run `pakshi check-plan RUN_DIR`, then review the plan's meaning and cited
-   passages. Correct the plan before code generation if needed.
-4. Give the assistant `prompts/code.txt`, the reviewed plan, saved source, and
-   format documentation. Save its Python as `RUN_DIR/scenes.py`.
+2. Give the assistant `prompts/plan.txt`, `docs/storyboard.md`, its template and
+   the saved source. Save `storyboard.md` (v2) with explanation choices and time estimates.
+3. Run `python -m pakshi.storyboard_report RUN_DIR/storyboard.md`; review source
+   support, missed visual opportunities, decorative motion and continuity in the
+   same planning review. Correct before code. The duration report is not a
+   semantic validator or quality gate. If existing tools require `plan.json`,
+   derive it from the reviewed storyboard and run `pakshi check-plan RUN_DIR`.
+   The shared CLI does not convert Markdown; legacy JSON-only planning remains
+   available in `prompts/plan-v1.txt` with `docs/scene-plan.md`.
+4. Give the assistant `prompts/code.txt`, the reviewed storyboard and review,
+   saved source, and storyboard/presentation guides. Save `RUN_DIR/scenes.py`.
 5. Inspect all code, including imports and top-level statements, before execution.
-6. Run `pakshi render RUN_DIR --code-reviewed`.
+6. Use the inspected PNG/NVENC path below; the legacy direct-MP4 CLI does not
+   enforce the encoder policy yet.
 7. Inspect the video against the plan and saved source, then record findings in
    `review.json`. Repair and re-render as necessary. Keep factual uncertainty
    distinct from structural validity and render success.
@@ -69,13 +75,14 @@ Manim runs from a temporary working directory with a temporary home/config/cache
 directory. Its environment includes only PATH for the current Python environment
 and system tools, HOME, XDG_CONFIG_HOME, XDG_CACHE_HOME, LANG, and TMPDIR. Inherited
 API keys, cloud credentials, and PYTHONPATH are not passed through. The generated
-file must be self-contained; do not depend on a project's Manim config or local
-helper imports. Use Text rather than Tex/MathTex for this first workflow.
+file must not depend on a user's Manim config. New helper-based scenes require
+the installed project package and its `pakshi.presentation` API; retain helper
+versions with review records. Use Text rather than Tex/MathTex.
 
 This is not a sandbox: code still has this user's filesystem and network access.
 Do not use it for unreviewed code, unattended jobs, or a shared service. Stronger
 isolation remains S-009 in SUGGESTIONS.md.
 
 See `examples/workflow_setup/` for an explicitly hand-authored setup sample and
-its verification record. The prompts still need testing on the actual chapter
-in Phase 2.
+its verification record. Version 2 planning has a source-reviewed RDS example;
+its new explanation choices still need a rendered playback trial.
