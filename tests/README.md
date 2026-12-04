@@ -8,3 +8,9 @@ Runner checks cover review acknowledgement, invalid code/source rejection, failu
 logs, timeout, missing output, preserving attempts, and excluding inherited credentials
 from the subprocess environment. Mock output is not treated as a real render.
 They do not establish the factual accuracy of a chapter plan.
+
+Presentation checks cover incomplete/overlapping actions, typing before reading,
+minimum holds, fade-only exits, entity lifetimes, likely code bypasses,
+changed-scene review selection, and omitted video hold frames. These tests use
+synthetic logs and require no Manim. The separate rendered helper check is
+documented in `examples/presentation/README.md`.
