@@ -97,6 +97,29 @@ class Presentation:
             raise ValueError('entities still visible: ' + ', '.join(self.visible))
         self._log('finish')
 
+    def title_scene(self, title):
+        """Fixed opening template: centered fade, gentle scale, hold, fade, pause.
+
+        Only title wording is supplied by generation. Keep the timeline/layout
+        here so every video uses the same opening and never repeats its title.
+        """
+        if self.visible or self.scene.mobjects:
+            raise ValueError('title_scene must start on an empty scene')
+        if getattr(self, '_title_shown', False):
+            raise ValueError('title_scene may run only once per video')
+        if not isinstance(title, str) or not title.strip():
+            raise ValueError('title must be nonempty text')
+        item = Text(title, font='DejaVu Sans', font_size=48).move_to([0, 0, 0])
+        if item.width > 11.5:
+            item.scale_to_fit_width(11.5)
+        if item.height > 2.5:
+            item.scale_to_fit_height(2.5)
+        self._title_shown = True
+        self.present(item, 'intro.title', seconds=0.8)
+        self.action(item.animate.scale(1.04), seconds=0.8)
+        self.read_hold(2)
+        self.dismiss('intro.title', seconds=0.6)
+        self.read_hold(0.4)
 
 
 class Comparison:

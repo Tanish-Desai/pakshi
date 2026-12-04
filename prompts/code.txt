@@ -41,9 +41,15 @@ ordered event ID. Make required claims visible through on-screen text and action
 do not leave qualifications only in comments. Keep the animation silent.
 
 Layout conventions for a 16:9 frame:
+- Start with Presentation.title_scene(video_title) exactly once on an empty
+  scene. Its centered title animation is hardcoded; do not invent another title
+  sequence or repeat the main title afterward. No chapter/source footer appears
+  in the video; retain citations in artifacts/comments. Reclaim the freed space
+  for visuals and subtext, with only the current section heading at the top.
 - Use a consistent visual meaning for colours, arrows, and object labels.
 - Leave margins of at least 0.4 Manim units; keep all content within the frame.
-- Prefer title text around 36–44 and body/label text at least 24. Wrap or split
+- Use the fixed title template; prefer section headings around 27–32 and
+  body/label text at least 24. Wrap or split
   long text into successive events; do not solve overflow with tiny text.
 - Keep labels attached to their entities without crossing arrows or other labels.
 - Animate changes that explain the mechanism; use restrained transitions.

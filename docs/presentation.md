@@ -13,6 +13,15 @@ reproducible with their original code.
 
 ## Storyboard choices
 
+Layout template: call `p.title_scene(video_title)` once at the beginning on an
+empty scene. This fixed helper centers the title at 48 pt (fits long titles),
+fades in for 0.8 s, gently scales for 0.8 s, holds 2 s, fades out for 0.6 s and
+pauses on empty for 0.4 s. The LLM supplies wording, not timing or choreography.
+Never repeat the main title during content. Omit visible chapter/source footers;
+retain provenance in source, plan/storyboard and review files. Place section
+headings near the top and subtext near the bottom, reserving the expanded middle
+area for visuals. Check the layout at delivered size before acceptance.
+
 Give each entity an entrance (`draw`, `fade`, or `type`) and an exit (`fade`).
 Use fade by default for supporting objects, draw when construction helps explain
 the object or connection, and typing for text-heavy explanations/comparisons.

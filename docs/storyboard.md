@@ -18,6 +18,12 @@ from the reviewed storyboard rather than maintaining competing explanations.
 
 ## Header and screenplay
 
+The video opens with the fixed `Presentation.title_scene(title)` template;
+specify wording only. Do not reason out title animation timing. Show the main
+title only in this opening, omit visible chapter/source footers, and use the
+freed area for diagrams and subtext. Citations stay in saved artifacts. Content
+scenes use their current section heading, not a repeated video title.
+
 Record these fields, using `none` explicitly where appropriate:
 
 - **Format:** `storyboard-v2`.
