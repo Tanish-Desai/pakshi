@@ -66,17 +66,23 @@ Python before running it and keep credentials out of the rendering environment.
 
 ## Source preparation and plan checks
 
-The next planning revision is documented in the [storyboard format](docs/storyboard.md),
-with a [blank template](docs/storyboard-template.md) and a
-[reviewed two-scene RDS excerpt](examples/storyboard_rds/storyboard.md).
-The excerpt checks explanation planning only; it has not been rendered.
-Storyboard support in prompts and the CLI is still pending, so the commands
-below continue to use version 1 JSON plans.
+New generations can use the [presentation helpers](docs/presentation.md) for
+draw/fade/type entrances, faded exits, typed comparisons, and mechanical log
+checks. A [synthetic rendered check](examples/presentation/README.md) verifies
+the helper API; existing chapter runs retain their original code.
+
+New planning uses [storyboard v2](docs/storyboard.md), its
+[template](docs/storyboard-template.md), and `prompts/plan.txt`.
+The [RDS planning example](examples/storyboard_rds_v2/storyboard.md) demonstrates
+mechanisms versus text and one responsibility comparison; it is not rendered.
+Summarize declared durations with `python -m pakshi.storyboard_report RUN_DIR/storyboard.md`.
+The CLI still expects v1 JSON; derive it from the reviewed storyboard when needed.
+The legacy JSON prompt is `prompts/plan-v1.txt`.
 
 ```bash
 source venv/bin/activate
 pakshi prepare notes/M4_03_RDS_MultiAZ_and_Read_Replicas.md runs/multi_az_001
-# After the assistant writes and reviews plan.json in that folder:
+# After deriving compatibility plan.json from the reviewed storyboard:
 pakshi check-plan runs/multi_az_001
 python -m unittest discover -s tests -v
 ```
@@ -106,3 +112,34 @@ generated Python, render commands/logs, earlier attempt, and sampled review.
 See `runs/rds_001/review.json` and `render-notes.txt` for checks and reproduction.
 This uses the same local export workaround. User playback feedback has been
 received and is driving the screenplay/storyboard revision in `WORKPLAN.md`.
+
+## RDS explanation-choice playback test
+
+Latest RDS render: `runs/rds_explanation_001/media/attempt-002/MainScene.mp4`
+(about 3:09, silent NVENC). It uses one responsibility comparison and visual
+sequences for backup time/choice, standby takeover, read routing and capacity.
+The folder retains storyboard v2, source, code/helper snapshots, earlier attempt,
+logs and review. Source/mechanical and sampled visual checks passed; user
+continuous playback/quality acceptance remains pending. The earlier text-heavy
+helper trial is retained in `runs/rds_presentation_001/`.
+
+## Multi-AZ storyboard trial
+
+The revised workflow produced
+`runs/multi_az_storyboard_001/media/attempt-003/MainScene-nvenc.mp4`
+(3 minutes 41 seconds, silent, 480p/15 fps). Its `storyboard.md` was source/state
+reviewed before code; `plan.json` is a derived compatibility artifact. The run
+retains code, earlier attempts, NVENC preflight/export logs, and `review.json`.
+All 18 beats, reading holds, full decode, and 42 final visual samples were checked.
+User playback and quality acceptance remain pending; shared CLI/prompt migration
+and the icon catalogue are not completed by this manual trial.
+
+## Cell division trial
+
+The user-requested biology chapter trial produced
+`runs/cell_division_001/media/attempt-004/MainScene-nvenc.mp4`
+(5 minutes 39.6 seconds, silent, 480p/15 fps). It uses the existing assisted
+storyboard/code workflow and local PNG/NVENC workaround. The run retains its
+source snapshot, 28-beat plan, generated code, earlier attempts, and review.
+Full decode, event/reading checks, and 66 sampled visual checks passed;
+continuous playback and user feedback remain pending. See the run's `review.json`.
