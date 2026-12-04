@@ -18,6 +18,37 @@ call a model or generate plan/code automatically.
 
 ## Runner behaviour
 
+### FFmpeg export policy (2026-11-30)
+
+Future H.264 exports must use `h264_nvenc`, as requested by the user. This
+accelerates encoding; it does not change Cairo frame drawing. Historical run
+commands remain records of how earlier files were produced.
+
+Before rendering a full sequence, test actual encoder operation:
+
+```bash
+ffmpeg -hide_banner -loglevel error -f lavfi -i color=c=black:s=854x480:r=15 -t 1 -an -c:v h264_nvenc -pix_fmt yuv420p -f null -
+```
+
+After inspected Manim code has exported its PNG sequence, encode it with:
+
+```bash
+ffmpeg -framerate 15 -i RUN_DIR/media/attempt-NNN/images/scenes/MainScene/%04d.png -an -c:v h264_nvenc -pix_fmt yuv420p -movflags +faststart RUN_DIR/media/attempt-NNN/videos/scenes/480p15/MainScene.mp4
+```
+
+Use the actual run, frame rate, frame numbering, and a new output path; ensure
+the output directory exists. Inspect decoded samples and still holds, and retain
+encoding logs with the run review. Do not copy x264-specific options such as
+`-x264-params asm=0` to NVENC. Quality settings need validation on a real sample.
+If the driver/GPU is unavailable, report the failure without a CPU fallback.
+
+The current `pakshi render` command still requests Manim's direct MP4 output;
+it does not select NVENC. Use the explicit PNG-sequence/FFmpeg export path for
+this policy until the standard runner is integrated (P1 — Fix, linked to S-012).
+This does not establish that the earlier missing-region issue is resolved.
+
+### Existing direct MP4 runner
+
 The runner checks the saved source and plan, parses Python for syntax, requires
 a top-level `MainScene` class, and invokes the current Python environment's
 Manim. A syntax check does not prove safety or that the class works.

@@ -1,5 +1,12 @@
 Write Manim Community Python for a reviewed explanatory scene plan.
 
+Export policy: any FFmpeg H.264 encoding commands prepared by the rendering
+assistant must use -c:v h264_nvenc. Follow docs/rendering.md for preflight and
+PNG-sequence export. If NVENC is unavailable, report the blocker; do not silently
+fall back to libx264. This applies to the operator's export step, not subprocess
+calls inside generated scenes.py. Cairo frame drawing remains separate from
+NVENC encoding. The existing CLI MP4 path does not enforce this policy yet.
+
 Inputs supplied by the operator:
 - Reviewed plan.json and its matching source.md/source.json.
 - docs/scene-plan.md for the plan semantics.
