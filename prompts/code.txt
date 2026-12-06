@@ -74,3 +74,16 @@ python -m pakshi.presentation_checks RUN_DIR/render.log --code RUN_DIR/scenes.py
 The runner uses Cairo, a 480p/15fps preview, and the fixed MainScene entry point.
 It is not a security sandbox. A successful render still requires visual review
 for legibility, event order, and fidelity to the source.
+
+For reviewed zoom beats, use MainScene(MovingCameraScene), pakshi.camera.CameraViews,
+and the API in docs/presentation.md; pakshi.camera is an allowed project import.
+Use named overview views and logged focus/return operations. Preserve current
+object states on return. Include attached labels and qualifications in framing;
+world headings/captions are not pinned overlays. Follow planned entity lifetimes,
+not automatic zoom cleanup. Keep camera stationary during reading holds.
+
+Implement only zooms justified as necessary in the reviewed storyboard. Do not
+add camera motion for emphasis, larger already-readable labels, variety, or to
+demonstrate the helper. Zero zooms is valid; retain a stationary overview when
+none are justified. If a planned zoom appears unnecessary, raise it in review
+before code rather than inventing extra detail to justify the move.

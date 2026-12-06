@@ -76,3 +76,12 @@ composition holds through the cut or fades away.
 
 Use [the format guide](storyboard.md) for the review checklist. Remove template
 instructions and replace all placeholders before review.
+
+Default to a stationary overview; zero zooms is valid. For each zoom, justify
+what necessary detail/action the overview cannot adequately communicate at the
+delivered size, what the close-up enables, and why highlighting or clearer
+layout would not suffice. Remove zooms with no necessary explanatory benefit.
+For beats using camera movement, include in Sequence: named starting view,
+focus IDs/reason, framing and annotation room, surrounding entity lifetimes,
+background activity, settling/reading holds and return view/point. State the
+resulting view in After. Camera return preserves current object states.

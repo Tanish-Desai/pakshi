@@ -43,3 +43,17 @@ Return Markdown only, with draft status and code readiness pending a recorded
 source/explanation/state review. If compatibility JSON is needed, it is derived
 later from the reviewed storyboard; the current CLI still expects v1 JSON.
 Legacy JSON-only planning instructions are preserved in prompts/plan-v1.txt.
+
+Default to a stationary overview; zero zooms in a chapter is a valid choice.
+Use a zoom only when necessary detail or an explanatory action cannot be shown
+adequately in the overview at delivered size and the close-up materially helps
+understanding. For each zoom, state what cannot be seen/understood without it,
+what the closer view enables, and why highlighting or clearer layout would not
+suffice. Larger already-readable labels, attention alone, variety, or showing off
+the feature do not justify a zoom. Do not crowd/shrink layouts to justify one.
+In the existing review, remove every zoom whose absence loses no necessary
+explanatory detail. Do not add a replacement just to retain camera motion.
+Record focus IDs/reason, framing including qualifications/annotation space,
+background activity, entity lifetimes and return point in existing beat fields.
+No zoom quota. Returning restores the view, not earlier object states; decide
+which detail entities remain. Include transition durations in beat estimates.

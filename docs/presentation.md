@@ -102,3 +102,42 @@ See the [synthetic sample](../examples/presentation/scenes.py). Its purpose is
 helper verification, not an end-to-end LLM chapter result. NVENC preflight and
 PNG export still follow [rendering guidance](rendering.md); this change does not
 repair the standard runner or migrate the JSON/storyboard workflow.
+
+## Camera detail views
+
+Use only when the reviewed storyboard establishes necessity under
+[Camera focus planning](storyboard.md#camera-focus-planning). Default to the
+stationary overview; a video may use zero zooms. Availability of this API,
+attention alone, or enlarging already-readable labels is not a justification.
+
+For camera moves use `MainScene(MovingCameraScene)` and
+`from pakshi.camera import CameraViews`. Ordinary scenes remain supported.
+
+```python
+views = CameraViews(p)
+views.remember('overview')
+views.focus('scene.table', 'scene.table_values',
+            transition_id='scene.table_focus', padding=0.5, seconds=1.2)
+p.read_hold(2)
+# Detail actions using the existing presentation helpers.
+views.return_to('overview', transition_id='scene.overview', seconds=1.2)
+```
+
+Focus IDs must be currently presented. Fit includes both dimensions, current
+aspect ratio and world-space padding. Include every required label and reserve
+room for later annotations with padding or a suitable visible container. Avoid
+chasing changing bounds during reading. Saved views keep center and width;
+returning never restores object state or removes entities. The LLM decides which
+entities remain, change or exit. Off-screen entities remain tracked and must
+still be deliberately dismissed at video end.
+
+Headings/captions are ordinary scene objects: this helper does not pin them to
+the screen. Explicitly retain, move, or fade them in the storyboard and include
+important qualifications in the focused composition. Margins and legibility must
+be checked against the current view. No camera movement during static reading;
+finish moves before starting a hold. Camera logs use stable scene-prefixed
+transition IDs; presentation checks include them in review clip selection.
+
+The sample in `examples/zoom/` retains the S-012 PNG/full-redraw/still-hold
+workaround using a MovingCamera subclass. A regular Camera subclass cannot
+replace it. This is not a general runner repair or a screen-overlay system.

@@ -33,15 +33,21 @@ def check_log(text):
                 if e['ids'] != pending['ids']:
                     raise ValueError('exit IDs mismatch')
                 visible.difference_update(e['ids'])
+            elif kind == 'camera_end':
+                if e['id'] != pending['id']:
+                    raise ValueError('camera ID mismatch')
             elif kind == 'read_end' and t - pending['time'] + 1e-5 < pending['minimum']:
                 raise ValueError('reading hold shorter than declared minimum')
             pending = None
-        elif kind in ('enter_start', 'exit_start', 'read_start', 'action_start'):
+        elif kind in ('enter_start', 'exit_start', 'read_start', 'action_start', 'camera_start'):
             if kind == 'enter_start' and (e['id'] in visible or not e['id'] or e['entrance'] not in {'draw', 'fade', 'type'}):
                 raise ValueError('invalid entrance')
             if kind == 'exit_start' and (e['exit'] != 'fade' or not e['ids'] or
                     len(set(e['ids'])) != len(e['ids']) or not set(e['ids']) <= visible):
                 raise ValueError('invalid exit')
+            if kind == 'camera_start' and (not e.get('id') or not set(e.get('targets', [])) <= visible or
+                    not math.isfinite(e.get('width', 0)) or e.get('width', 0) <= 0):
+                raise ValueError('invalid camera transition')
             if kind == 'read_start' and (not math.isfinite(e['minimum']) or e['minimum'] <= 0):
                 raise ValueError('invalid reading duration')
             pending = e
@@ -83,7 +89,7 @@ def review_windows(text, changed_prefixes=(), padding=0.3):
               for line in text.splitlines() if line.startswith('PAKSHI_PRESENT ')]
     clips = []
     for start, end in zip(events, events[1:]):
-        if start['event'] not in {'enter_start', 'exit_start'}:
+        if start['event'] not in {'enter_start', 'exit_start', 'camera_start'}:
             continue
         ids = [start['id']] if 'id' in start else start['ids']
         if changed_prefixes and not any(i.startswith(p) for i in ids for p in changed_prefixes):

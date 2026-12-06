@@ -185,3 +185,33 @@ See [the blank template](storyboard-template.md) and the
 [v2 RDS example](../examples/storyboard_rds_v2/storyboard.md).
 The [v1 RDS excerpt](../examples/storyboard_rds/storyboard.md) remains historical;
 it does not contain the new choice fields.
+
+## Camera focus planning
+
+Default to a stationary overview. A chapter may use **zero zooms**; the presence
+of camera helpers is never a reason to use them. Use a zoom only when required
+detail or an explanatory action cannot be shown adequately in the overview at
+the delivered size, and the close-up materially improves understanding.
+
+For each proposed zoom, state in Sequence what the viewer cannot adequately see
+or understand without it, what the closer view makes possible, and why simple
+highlighting, emphasis, or a clearer layout would not suffice. If the overview
+already communicates the explanation, keep it. Making readable labels larger,
+directing attention alone, visual variety, and demonstrating the feature are
+insufficient reasons. Do not intentionally crowd or shrink the overview to
+manufacture a need for zooming.
+
+During the existing pre-code review, challenge every zoom: would removing it
+lose necessary explanatory detail? Remove unjustified zooms from the plan;
+accept zero zooms without adding substitutes or meeting a quota. Keep source
+fidelity and entity-lifetime review in the same pass.
+
+In existing beat Sequence/Before/After fields, name the overview/detail view,
+focus entity IDs, the necessity justification above, required framing (including
+labels, qualifications and annotation space), and the return point. Declare
+which surrounding entities remain, change, or fade and whether other activity
+continues. A return restores viewpoint only. Preserve changed values and spatial
+identity. Do not require zooms or automatic cleanup of detail labels. Detail
+motion must explain the chosen mechanism/relationship; zoom alone is orientation.
+Include camera durations once in Estimated seconds, with separate settled holds.
+Review overview and detail legibility and the transitions in playback.
