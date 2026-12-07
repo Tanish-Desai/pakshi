@@ -27,7 +27,8 @@
 
 ### Visual meanings and assets
 
-- **Visual meanings:** <shapes, colors, arrow styles and their meanings>
+- **Visual meanings:** <shapes, colors, arrow styles and their meanings;
+  use [vocabulary defaults](visual-vocabulary.md), declare local variations>
 - **Illustrations:** <what must not imply a physical or quantitative claim>
 - **Assets:** <local IDs and meanings, labeled fallbacks, or none>
 - **Display title:** "<exact text>"

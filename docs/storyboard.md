@@ -40,6 +40,8 @@ Record these fields, using `none` explicitly where appropriate:
   material and why; essential qualifications must remain visible.
 - **Visual meanings:** the local meanings of shapes, colors, and arrows. State
   which are illustrations rather than claims about physical implementation.
+  Use the [visual vocabulary](visual-vocabulary.md) defaults; declare local
+  variations explicitly rather than changing meanings between scenes.
 - **Assets:** local catalogue IDs and their meanings, or labeled-shape fallbacks.
   Missing assets must not cause code to search the web or download files.
 
@@ -140,7 +142,8 @@ transitions should support orientation rather than become decorative activity.
   it does not automatically mean asynchronous replication or an optional path.
 - Attach endpoint labels to connection points. Keep engine software distinct
   from its compute enclosure and persistent data. Labeled icons can enrich this
-  vocabulary; a complete shared vocabulary/catalogue remains a separate task.
+  vocabulary; see the [shared drawing guide](visual-vocabulary.md). The local
+  icon catalogue remains a separate task.
 - Use restrained color, smaller composition, whitespace, and readable labels.
   Choose forms for this chapter, not by mechanically copying a reference video.
 
