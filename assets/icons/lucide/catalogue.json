@@ -1,0 +1,109 @@
+{
+  "pack": "Lucide",
+  "repository": "https://github.com/lucide-icons/lucide",
+  "revision": "e284334dbe0a2d4ec1d6656f829b9c86355b9d8a",
+  "acquired_on": "2026-12-08",
+  "license_file": "LICENSE",
+  "license_sha256": "b495047bd93a9b06913511076f504daba17d5bbeb3e0650f3bb53a4220329c57",
+  "assets_unmodified": true,
+  "icons": [
+    {
+      "id": "lucide.database",
+      "file": "database.svg",
+      "meaning": "Generic database; label primary, standby or read replica separately.",
+      "source_url": "https://raw.githubusercontent.com/lucide-icons/lucide/e284334dbe0a2d4ec1d6656f829b9c86355b9d8a/icons/database.svg",
+      "sha256": "a5d696dc23193e57d62f0ad12852b5ba790c76ab3764483529a74ca1cf27abe0"
+    },
+    {
+      "id": "lucide.server",
+      "file": "server.svg",
+      "meaning": "Database instance or server; not the RDS service logo.",
+      "source_url": "https://raw.githubusercontent.com/lucide-icons/lucide/e284334dbe0a2d4ec1d6656f829b9c86355b9d8a/icons/server.svg",
+      "sha256": "f7bea54b609dc488f3b848995014041846b2443fd2a880653e9e583d7a034f61"
+    },
+    {
+      "id": "lucide.monitor",
+      "file": "monitor.svg",
+      "meaning": "Client application or client machine; retain an application label.",
+      "source_url": "https://raw.githubusercontent.com/lucide-icons/lucide/e284334dbe0a2d4ec1d6656f829b9c86355b9d8a/icons/monitor.svg",
+      "sha256": "d1a443233345724859de8e4fb48968ba91e885e12ddbd710701548bd91b39428"
+    },
+    {
+      "id": "lucide.user",
+      "file": "user.svg",
+      "meaning": "Person using the application.",
+      "source_url": "https://raw.githubusercontent.com/lucide-icons/lucide/e284334dbe0a2d4ec1d6656f829b9c86355b9d8a/icons/user.svg",
+      "sha256": "eae3b3b2400031ddd5ec869327d127a96014e5f63aa6e06658dd5d4e90661aa8"
+    },
+    {
+      "id": "lucide.file-text",
+      "file": "file-text.svg",
+      "meaning": "Document or logical data item; not a physical storage format.",
+      "source_url": "https://raw.githubusercontent.com/lucide-icons/lucide/e284334dbe0a2d4ec1d6656f829b9c86355b9d8a/icons/file-text.svg",
+      "sha256": "52ca55846c202335fb870c8aa23e9345630ec10489303756d62e750f7109605c"
+    },
+    {
+      "id": "lucide.hard-drive",
+      "file": "hard-drive.svg",
+      "meaning": "Storage resource; not a database instance.",
+      "source_url": "https://raw.githubusercontent.com/lucide-icons/lucide/e284334dbe0a2d4ec1d6656f829b9c86355b9d8a/icons/hard-drive.svg",
+      "sha256": "324363c40f54e4ca843de0ad1d023b063b70a26a83bb2e0a9e9f4aad9af37378"
+    },
+    {
+      "id": "lucide.cpu",
+      "file": "cpu.svg",
+      "meaning": "Compute component; not a SQL engine without an explicit label.",
+      "source_url": "https://raw.githubusercontent.com/lucide-icons/lucide/e284334dbe0a2d4ec1d6656f829b9c86355b9d8a/icons/cpu.svg",
+      "sha256": "ec83bb69ec029d367d749afc445b39c8e95891ebf99b0400652677c2b149b99c"
+    },
+    {
+      "id": "lucide.network",
+      "file": "network.svg",
+      "meaning": "Generic network connectivity.",
+      "source_url": "https://raw.githubusercontent.com/lucide-icons/lucide/e284334dbe0a2d4ec1d6656f829b9c86355b9d8a/icons/network.svg",
+      "sha256": "626be730feea1e5ea7539fbf78b4a3fcb927ce5d7dc43364f2216908672ac792"
+    },
+    {
+      "id": "lucide.link",
+      "file": "link.svg",
+      "meaning": "Connection or endpoint symbol; endpoint still requires its boundary placement and label.",
+      "source_url": "https://raw.githubusercontent.com/lucide-icons/lucide/e284334dbe0a2d4ec1d6656f829b9c86355b9d8a/icons/link.svg",
+      "sha256": "604dce535fd3ee991fbb0444c22f9c0ae7f41b8b035c83cc34455fd3894f7198"
+    },
+    {
+      "id": "lucide.clock",
+      "file": "clock.svg",
+      "meaning": "Time or delay; not a numerical latency claim.",
+      "source_url": "https://raw.githubusercontent.com/lucide-icons/lucide/e284334dbe0a2d4ec1d6656f829b9c86355b9d8a/icons/clock.svg",
+      "sha256": "e9d3e3acf4d1c280fcf8092293439dc0a4756a908ceb859de144b12451cd1cb9"
+    },
+    {
+      "id": "lucide.shield-check",
+      "file": "shield-check.svg",
+      "meaning": "Protection or managed safeguard; not a guarantee of security or availability.",
+      "source_url": "https://raw.githubusercontent.com/lucide-icons/lucide/e284334dbe0a2d4ec1d6656f829b9c86355b9d8a/icons/shield-check.svg",
+      "sha256": "8d4fcdbde5bba4abb1a2f6fe53e37ceb6343a1d5449a9d88f6f97c1971d26c4e"
+    },
+    {
+      "id": "lucide.info",
+      "file": "info.svg",
+      "meaning": "Additional information or qualification; retain an explanatory label.",
+      "source_url": "https://raw.githubusercontent.com/lucide-icons/lucide/e284334dbe0a2d4ec1d6656f829b9c86355b9d8a/icons/info.svg",
+      "sha256": "bc977a64eb96f3e9c1041ffd09a3fceb70e3e65c02b571f76064062ed31f3cb9"
+    },
+    {
+      "id": "lucide.check",
+      "file": "check.svg",
+      "meaning": "Successful operation or completed state.",
+      "source_url": "https://raw.githubusercontent.com/lucide-icons/lucide/e284334dbe0a2d4ec1d6656f829b9c86355b9d8a/icons/check.svg",
+      "sha256": "7f33acc9a77a61659531044525fc008edebe215bf4dcf1c789c8674ad3277db0"
+    },
+    {
+      "id": "lucide.x",
+      "file": "x.svg",
+      "meaning": "Failed or unavailable state; use a label for clarity.",
+      "source_url": "https://raw.githubusercontent.com/lucide-icons/lucide/e284334dbe0a2d4ec1d6656f829b9c86355b9d8a/icons/x.svg",
+      "sha256": "4a9cdab38fbb96162e7dace28e33f4ca0e49d8963a6162abc3d4691b7d675117"
+    }
+  ]
+}
