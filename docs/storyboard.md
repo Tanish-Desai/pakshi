@@ -3,18 +3,23 @@
 Use one `storyboard.md` alongside an exact `source.md` and `source.json` snapshot.
 It plans the explanation before Manim code is written. The screenplay describes
 the whole video's progression; the scene sections turn that progression into
-ordered, reviewable beats. This is a human-reviewed Markdown format, not a new
-parser, renderer, or CLI input format.
+ordered, reviewable beats. New runs can use this Markdown directly with
+`pakshi check-storyboard RUN_DIR`; no compatibility JSON is required.
+Version 2 adds explanation choices and duration estimates. Historical examples
+remain unchanged. New CLI-validated boards also require the explicit scene
+source field described below; older boards may need that addition in a new copy.
 
-Version 2 adds explanation choices and duration estimates. Earlier v1 examples
-and reviews stay historical. `prompts/plan.txt` produces Markdown;
-`prompts/plan-v1.txt` retains legacy JSON instructions. The existing render and
-check-plan CLI still expects v1 JSON, derived when necessary from the storyboard.
+`pakshi render RUN_DIR --code-reviewed` selects the sole planning file. When
+both `storyboard.md` and `plan.json` exist, pass `--plan-format storyboard` or
+`--plan-format json`. An invalid selected file never falls back to the other.
+`check-plan` remains the legacy JSON checker.
 
-The existing JSON workflow still applies to existing runs. Do not pass this file
-to `check-plan` or the render command as if they supported it. How the storyboard
-feeds those commands is a later workplan task. If JSON is retained, derive it
-from the reviewed storyboard rather than maintaining competing explanations.
+The storyboard checker verifies the source hash, scene/beat IDs, required beat
+fields, scene purpose/evidence/visual choice/opening and closing fields, and
+explicit scene source bounds. It does not interpret prose citations, validate
+entity tables or continuity, prove source support, or grant review acceptance.
+Keep the review below before code generation. The render export limitations in
+[rendering](rendering.md) still apply.
 
 ## Header and screenplay
 
@@ -54,7 +59,10 @@ to teach or draw a source claim; unsupported factual detail is an open issue.
 Use `## Scene <id> — <title>`, in execution order. Include:
 
 1. **Purpose and takeaway:** the question answered and why it belongs here.
-2. **Evidence:** claim IDs and source ranges supporting its text and actions.
+2. **Source lines:** comma-separated inclusive numbers/ranges, for example
+   `5, 11–12, 47`. This dedicated field is machine-checked against the snapshot;
+   keep detailed claim mappings in Evidence and Intent / evidence.
+   **Evidence:** claim IDs and source ranges supporting its text and actions.
 3. **Visual choice:** text, emphasis, static illustration, comparison, timeline,
    or moving diagram. Explain why motion helps, what stays static, and what is
    omitted. A Mermaid block is not a requirement to draw a diagram.

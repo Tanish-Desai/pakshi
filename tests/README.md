@@ -19,3 +19,8 @@ Storyboard report checks cover declared treatment totals/longest text sequences,
 missing fields, invalid durations/forms/IDs, historical-version rejection, and
 source-hash binding. A structurally valid report does not judge the form's
 teaching value, enforce animation quotas, or verify factual support.
+
+Storyboard integration checks cover CLI validation, scene source bounds, missing
+fields, invalid hashes, explicit selection when both plans exist, and rejecting
+invalid plans before execution. A mocked storyboard-only render verifies the
+runner handoff and selected-format log; it is not a real rendered video.

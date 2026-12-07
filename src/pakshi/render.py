@@ -8,7 +8,7 @@ import subprocess
 import sys
 import tempfile
 
-from pakshi.plan import check_plan
+from pakshi.storyboard import check_run_plan
 
 
 ENTRY_SCENE = "MainScene"
@@ -29,14 +29,14 @@ def _new_log(run_dir: Path) -> tuple[Path, Path]:
         number += 1
 
 
-def render_run(run_dir: Path, *, code_reviewed: bool = False, timeout: int = 300) -> Path:
+def render_run(run_dir: Path, *, code_reviewed: bool = False, timeout: int = 300, plan_format: str | None = None) -> Path:
     """Check inputs and render the fixed scene, retaining each attempt's output."""
     if not code_reviewed:
         raise ValueError("inspect scenes.py before execution, then pass --code-reviewed")
     if type(timeout) is not int or timeout <= 0:
         raise ValueError("timeout must be a positive number of seconds")
     run_dir = run_dir.resolve()
-    check_plan(run_dir)
+    selected_format = check_run_plan(run_dir, plan_format)
     code = run_dir / "scenes.py"
     try:
         tree = ast.parse(code.read_text(encoding="utf-8"), filename=str(code))
@@ -62,6 +62,7 @@ def render_run(run_dir: Path, *, code_reviewed: bool = False, timeout: int = 300
                 "LANG": "C.UTF-8", "TMPDIR": folder,
             }
             with log.open("w", encoding="utf-8") as output:
+                output.write(f"Plan format: {selected_format}\n")
                 output.write(f"Entry scene: {ENTRY_SCENE}\nCode review acknowledged: yes\n")
                 output.flush()
                 result = subprocess.run(

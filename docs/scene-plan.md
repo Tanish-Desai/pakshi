@@ -1,8 +1,9 @@
 # Scene plan format, version 1
 
-This remains the CLI's JSON compatibility format. New planning uses
-`prompts/plan.txt` and [storyboard v2](storyboard.md); derive JSON from the reviewed
-storyboard if needed rather than writing another explanation independently.
+This remains the CLI's supported legacy JSON format. New runs can instead use
+`pakshi check-storyboard RUN_DIR` with storyboard v2 directly. Rendering requires
+`--plan-format storyboard` or `--plan-format json` when both files exist. New planning uses
+`prompts/plan.txt` and [storyboard v2](storyboard.md); new runs need no derived JSON.
 The earlier JSON prompt is preserved as `prompts/plan-v1.txt`.
 
 Save each experiment in its own run folder. First prepare the chapter:

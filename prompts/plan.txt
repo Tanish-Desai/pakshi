@@ -40,8 +40,9 @@ Review total text/comparison duration and long static sequences as signals only;
 there is no animation percentage target, hard time limit or quality score.
 
 Return Markdown only, with draft status and code readiness pending a recorded
-source/explanation/state review. If compatibility JSON is needed, it is derived
-later from the reviewed storyboard; the current CLI still expects v1 JSON.
+source/explanation/state review. Include a dedicated **Source lines:** field in each scene using comma-separated
+inclusive numbers/ranges (for example 5, 11–12, 47). Run
+`pakshi check-storyboard RUN_DIR`. New runs do not need compatibility JSON.
 Legacy JSON-only planning instructions are preserved in prompts/plan-v1.txt.
 
 Default to a stationary overview; zero zooms in a chapter is a valid choice.

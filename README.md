@@ -76,13 +76,18 @@ New planning uses [storyboard v2](docs/storyboard.md), its
 The [RDS planning example](examples/storyboard_rds_v2/storyboard.md) demonstrates
 mechanisms versus text and one responsibility comparison; it is not rendered.
 Summarize declared durations with `python -m pakshi.storyboard_report RUN_DIR/storyboard.md`.
-The CLI still expects v1 JSON; derive it from the reviewed storyboard when needed.
+The CLI accepts storyboard v2 directly with explicit scene `Source lines` fields.
+Use `pakshi check-storyboard RUN_DIR`; compatibility JSON is unnecessary.
+If both planning files exist, rendering requires `--plan-format storyboard` or
+`--plan-format json`. Existing JSON-only runs remain supported.
 The legacy JSON prompt is `prompts/plan-v1.txt`.
 
 ```bash
 source venv/bin/activate
 pakshi prepare notes/M4_03_RDS_MultiAZ_and_Read_Replicas.md runs/multi_az_001
-# After deriving compatibility plan.json from the reviewed storyboard:
+# After writing/reviewing storyboard.md in a new run:
+pakshi check-storyboard RUN_DIR
+# Historical JSON-only runs:
 pakshi check-plan runs/multi_az_001
 python -m unittest discover -s tests -v
 ```

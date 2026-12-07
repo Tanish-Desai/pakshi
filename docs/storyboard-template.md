@@ -36,6 +36,7 @@
 ## Scene <id> — <title>
 
 - **Purpose and takeaway:** <question, answer, place in the story>
+- **Source lines:** <comma-separated inclusive numbers/ranges, e.g. 5, 11–12, 47>
 - **Evidence:** <claim IDs and source ranges>
 - **Visual choice:** <form and reason; why motion helps or is unnecessary>
 - **Static/omitted:** <what stays still or is left out and why>

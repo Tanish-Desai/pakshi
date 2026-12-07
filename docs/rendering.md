@@ -9,9 +9,9 @@ call a model or generate plan/code automatically.
 3. Run `python -m pakshi.storyboard_report RUN_DIR/storyboard.md`; review source
    support, missed visual opportunities, decorative motion and continuity in the
    same planning review. Correct before code. The duration report is not a
-   semantic validator or quality gate. If existing tools require `plan.json`,
-   derive it from the reviewed storyboard and run `pakshi check-plan RUN_DIR`.
-   The shared CLI does not convert Markdown; legacy JSON-only planning remains
+   semantic validator or quality gate. Run `pakshi check-storyboard RUN_DIR` with explicit scene Source lines.
+   New runs need no JSON conversion. If both files exist, rendering requires
+   `--plan-format storyboard` or `--plan-format json`. Legacy JSON-only planning remains
    available in `prompts/plan-v1.txt` with `docs/scene-plan.md`.
 4. Give the assistant `prompts/code.txt`, the reviewed storyboard and review,
    saved source, and storyboard/presentation guides. Save `RUN_DIR/scenes.py`.
