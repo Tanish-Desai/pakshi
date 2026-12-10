@@ -27,3 +27,21 @@ short synthesis, then a small reviewed render. Compare their retained peaks.
 Do not start a full chapter just to reproduce a freeze. Existing direct commands
 remain available: protection applies only when using this wrapper. Profiling the
 real model and rendering remains pending; no claimed cause or chosen ideal budget.
+
+## GPU speech default
+
+Speech synthesis now requires CUDA; choose a CUDA-enabled Python explicitly.
+The guard's Python can remain the main CPU environment. For example:
+
+```bash
+venv/bin/python -m pakshi.resources --memory-mib 4096 --reserve-mib 3072 \
+  NEW_SPEECH_STAGE_FOLDER -- "$CUDA_PYTHON" -m pakshi.cli synthesize \
+  RUN_DIR RUN_DIR/speech-001 --script-reviewed
+```
+
+Set CUDA_PYTHON to an absolute interpreter path. GPU speech also retains CUDA
+allocator peaks in speech-001/gpu-memory.json and sets a 65% allocator fraction.
+RAM limits do not bound VRAM; the allocator fraction excludes context and other
+GPU allocations. Do not drop the RAM guard when using CUDA. Direct synthesize
+commands still require the wrapper for resource protection; CUDA selection alone
+does not install a cgroup limit. Download installation remains the user's task.

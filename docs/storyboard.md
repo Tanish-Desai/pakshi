@@ -1,4 +1,22 @@
-# Screenplay and storyboard format — version 2
+# Screenplay and storyboard formats
+
+## Current planning: narrated version 3
+
+Use `storyboard-v3` and the current [template](storyboard-template.md) for new
+narrated plans. The [narration workflow](narration.md) defines the v3 fields,
+script extraction and timing contract. Speech supplies scene/beat boundaries; keep the presentation choices and
+ordinary motion/typing durations described below. Do not require Estimated
+seconds or stretch effects to speech length. Remove bottom subtext and export
+external WebVTT; the former Caption field is optional for saved v3 plans. Each beat instead has Narration ID,
+Narration and Visual cue. Narration is grouped under its scene and uses the
+beat's source evidence. There is one fixed one-second gap between segments,
+including scene boundaries; the LLM does not reason about pauses. All other
+source, explanation, continuity, visual and review rules below still apply.
+Code generation awaits measured audio; narrated rendering requires a valid
+`--speech-timing` manifest matching the storyboard, clips and scene code.
+
+## Legacy silent planning: version 2
+
 
 Use one `storyboard.md` alongside an exact `source.md` and `source.json` snapshot.
 It plans the explanation before Manim code is written. The screenplay describes

@@ -71,12 +71,20 @@ draw/fade/type entrances, faded exits, typed comparisons, and mechanical log
 checks. A [synthetic rendered check](examples/presentation/README.md) verifies
 the helper API; existing chapter runs retain their original code.
 
-New planning uses [storyboard v2](docs/storyboard.md), its
+New narrated planning uses [storyboard v3](docs/storyboard.md), its
 [template](docs/storyboard-template.md), and `prompts/plan.txt`.
 The [RDS planning example](examples/storyboard_rds_v2/storyboard.md) demonstrates
 mechanisms versus text and one responsibility comparison; it is not rendered.
-Summarize declared durations with `python -m pakshi.storyboard_report RUN_DIR/storyboard.md`.
-The CLI accepts storyboard v2 directly with explicit scene `Source lines` fields.
+See [narration workflow](docs/narration.md): scene-based script, measured TTS
+speech and a fixed one-second gap between segments, including scene boundaries.
+Validate with `pakshi check-storyboard RUN_DIR` and extract the script with
+`pakshi extract-narration RUN_DIR RUN_DIR/narration-script.json`. No audio is
+generated. Kokoro-82M with voice `af_aoede` is selected. Generate clips with
+CUDA `synthesize --script-reviewed` inside the [resource guard](docs/resources.md)
+(no CPU fallback), and render inspected narrated code with
+`--speech-timing RUN_DIR/speech-001/timing.json`; see the narration workflow. Historical examples stay v2.
+For legacy v2 only, summarize declared durations with `python -m pakshi.storyboard_report RUN_DIR/storyboard.md`.
+The CLI validates storyboard v2 and v3 directly with explicit scene `Source lines` fields.
 Use `pakshi check-storyboard RUN_DIR`; compatibility JSON is unnecessary.
 If both planning files exist, rendering requires `--plan-format storyboard` or
 `--plan-format json`. Existing JSON-only runs remain supported.
@@ -151,3 +159,12 @@ storyboard/code workflow and local PNG/NVENC workaround. The run retains its
 source snapshot, 28-beat plan, generated code, earlier attempts, and review.
 Full decode, event/reading checks, and 66 sampled visual checks passed;
 continuous playback and user feedback remain pending. See the run's `review.json`.
+
+## Binary-search narration test
+
+`runs/binary_search_speech_001/media/attempt-002/MainScene.mp4` is a 3 minute
+28 second narrated test using local Kokoro `af_aoede`, measured speech timing
+and one-second inter-segment gaps. NVENC H.264/AAC export, full decode, cue
+order/timing and persistent array glyph checks passed; 28 decoded frames were
+inspected. Listening/continuous playback acceptance is pending. Both render
+variants have byte-identical PNGs; suspicious previews did not prove a defect.

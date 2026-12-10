@@ -24,3 +24,14 @@ Storyboard integration checks cover CLI validation, scene source bounds, missing
 fields, invalid hashes, explicit selection when both plans exist, and rejecting
 invalid plans before execution. A mocked storyboard-only render verifies the
 runner handoff and selected-format log; it is not a real rendered video.
+
+Narration checks cover v3 script order, required narration IDs/text/visual cues,
+rejection of legacy duration and pause fields, fixed one-second gap policy,
+CLI extraction with source/storyboard hashes, overwrite refusal and preventing
+v3 from reaching the silent renderer. No TTS or real render is run. V2 regression
+checks retain their legacy duration report and mocked render handoff.
+
+Speech checks cover measured mono WAV assembly, exact one-second gaps,
+source/script/settings/audio invalidation, frame-clock rounding and visual
+overrun rejection, matching scene/manifest binding and mocked NVENC/AAC audio
+mapping. Real synthesis and playback are separate run-local verification.

@@ -11,7 +11,16 @@ duration report is a review signal, not a target for how much motion to add.
 It requires the existing `render` dependency extra. Older chapter runs remain
 reproducible with their original code.
 
-## Storyboard choices
+## Narrated workflow
+
+For storyboard-v3, narration sets scene/beat start and end boundaries. Preserve
+these presentation choices and ordinary draw/type/fade/action durations. Use
+SpeechTimeline to wait on the useful completed composition until speech ends;
+do not stretch animations to audio length. Bottom subtext is removed; generate
+external WebVTT from measured narration. Keep labels/formulas/headings and
+necessary visual qualifications. See [narration workflow](narration.md).
+
+## Legacy silent storyboard choices
 
 Layout template: call `p.title_scene(video_title)` once at the beginning on an
 empty scene. This fixed helper centers the title at 48 pt (fits long titles),

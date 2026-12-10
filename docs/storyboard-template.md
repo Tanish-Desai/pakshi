@@ -1,6 +1,6 @@
 # <Video title>
 
-- **Format:** storyboard-v2
+- **Format:** storyboard-v3
 - **Status:** draft
 - **Scope:** <full chapter or excerpt; exclusions>
 - **Source:** `source.md`, `source.json`
@@ -52,12 +52,10 @@
 - **Before:** <required visible state>
 - **Choice:** <mechanism|relationship|comparison|text|transition> — <why this form instead of an alternative>
 - **Visual evidence:** <source-supported relationship/change/consequence the viewer sees; for text, why motion adds little or is unsupported>
-- **Estimated seconds:** <positive number for total beat time including typing/reading/action/transition, counted once>
-- **Caption:** "<exact text>", `keep`, or `clear`
-- **Sequence:** <ordered actions; initial pause; caption appearance; minimum
-  static reading hold AFTER appearance/typing completes; action duration;
-  settling hold; faded removals. For comparisons, define visible headers first,
-  then type rows in reading order.>
+- **Narration ID:** <scene_id>.<name>.voice
+- **Narration:** <exact spoken sentence or closely connected sentences; no stage directions>
+- **Visual cue:** <what starts, changes or finishes with this narration segment>
+- **Sequence:** <ordered actions linked to this narration segment; explicit draw/fade/type entrances and fade exits; retain presentation entrance/exit choices and normal motion/typing durations; no burned-in bottom subtext; finish speech before exiting the beat>
 - **After:** <resulting visible state and caption>
 
 Repeat beats as needed; avoid a second explanation hidden in stage directions.
@@ -72,11 +70,11 @@ composition holds through the cut or fades away.
 
 - **Review record:** <relative path; source/storyboard hashes recorded there>
 - **Explanation review:** <missed visual opportunities, decorative motion and unsupported implications reconsidered; corrections>
-- **Duration signals:** <report path; discuss estimates and longest text/comparison sequence; no animation quota>
+- **Narration review:** <source fidelity, wording and visual cues; audio/timing pending until TTS clips are generated and measured>
 - **Open issues:** <issues or none>
 - **Ready for code generation:** no — <what remains>
 
-Use [the format guide](storyboard.md) for the review checklist. Remove template
+Use [the narration workflow](narration.md) and [the format guide](storyboard.md) for the review checklist. Remove template
 instructions and replace all placeholders before review.
 
 Default to a stationary overview; zero zooms is valid. For each zoom, justify
@@ -85,5 +83,5 @@ delivered size, what the close-up enables, and why highlighting or clearer
 layout would not suffice. Remove zooms with no necessary explanatory benefit.
 For beats using camera movement, include in Sequence: named starting view,
 focus IDs/reason, framing and annotation room, surrounding entity lifetimes,
-background activity, settling/reading holds and return view/point. State the
+background activity and return view/point tied to narration. State the
 resulting view in After. Camera return preserves current object states.

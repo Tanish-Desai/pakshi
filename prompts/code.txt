@@ -1,3 +1,22 @@
+Narrated storyboard-v3 workflow:
+Read docs/narration.md first. Do not generate narrated scenes.py without reviewed
+narration, retained TTS clips and a matching measured timing manifest. Use the documented SpeechTimeline begin/end API and embed measured manifest
+segments plus SPEECH_MANIFEST_SHA256. pakshi.speech_timeline is an allowed
+import. The runner supplies audio separately; do not read audio/files or run TTS
+inside Manim. Use Presentation for draw/fade/type entrances, faded exits and
+normal action/typing durations; the presentation heuristics below still apply.
+Narration determines when each scene/beat can start and when it can end. Do not
+scale motion durations to clip lengths or substitute fades for all entrances.
+If visuals finish first, keep the useful composition visible until speech ends.
+If they cannot fit, flag that timing conflict instead of speeding them up.
+Do not draw bottom subtext or subtitles. Keep labels, headings, formulas and
+necessary visual qualifications. Export external WebVTT through export-subtitles;
+the video player is outside this project's scope. The inter-beat gap remains
+exactly one second; sentence pauses are a separate fixed synthesis setting.
+Keep the title's normal draw/fade/scale timings and hold it for its narration.
+
+Legacy silent storyboard-v2 / JSON code generation follows below.
+
 Write Manim Community Python for a reviewed explanatory scene plan.
 
 Export policy: any FFmpeg H.264 encoding commands prepared by the rendering

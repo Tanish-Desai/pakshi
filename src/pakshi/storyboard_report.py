@@ -1,4 +1,4 @@
-"""Summarize declared storyboard-v2 explanation choices; not a quality verdict."""
+"""Summarize source-linked storyboard explanation choices; not a quality verdict."""
 import argparse
 import hashlib
 import json
@@ -19,8 +19,11 @@ def _field(block, label):
 
 
 def summarize(text):
-    if not re.search(r'^- \*\*Format:\*\* `?storyboard-v2`?\s*$', text, re.M):
-        raise ValueError('this report requires storyboard-v2; keep historical v1 records unchanged')
+    version = re.search(r'^- \*\*Format:\*\* `?(storyboard-v[23])`?\s*$', text, re.M)
+    if not version:
+        raise ValueError('expected storyboard-v2 or storyboard-v3; keep historical v1 records unchanged')
+    narrated = version[1] == 'storyboard-v3'
+    segments = []
     scenes = re.findall(r'^## Scene ([\w-]+) — ', text, re.M)
     if not scenes or len(scenes) != len(set(scenes)):
         raise ValueError('expected unique scene IDs')
@@ -41,20 +44,38 @@ def summarize(text):
         name = beat[1]
         if name.split('.')[0] != current_scene or any(b['id'] == name for b in beats):
             raise ValueError('beat IDs must be unique and belong to their enclosing scene')
-        for label in ('Intent / evidence', 'Before', 'After', 'Caption', 'Sequence', 'Visual evidence'):
+        for label in ('Intent / evidence', 'Before', 'After', 'Sequence', 'Visual evidence') + (() if narrated else ('Caption',)):
             _field(block, label)
         choice, separator, reason = _field(block, 'Choice').partition(' — ')
         if choice not in CHOICES or not separator or not reason.strip():
             raise ValueError('Choice requires a known form, em dash and reason')
-        try:
-            seconds = float(_field(block, 'Estimated seconds'))
-        except ValueError as error:
-            raise ValueError('Estimated seconds must be a positive finite number') from error
-        if not math.isfinite(seconds) or seconds <= 0:
-            raise ValueError('Estimated seconds must be a positive finite number')
+        if narrated:
+            if re.search(r'^- \*\*(?:Estimated seconds|Pause intent|Pause seconds):', block, re.M):
+                raise ValueError('narrated beats use measured audio and the fixed gap, not duration/pause fields')
+            segment_id = _field(block, 'Narration ID')
+            if not re.fullmatch(re.escape(name) + r'\.[\w-]+', segment_id):
+                raise ValueError('Narration ID must be prefixed by its beat ID')
+            spoken = _field(block, 'Narration')
+            cue = _field(block, 'Visual cue')
+            segments.append({'id': segment_id, 'scene_id': current_scene, 'beat_id': name,
+                             'text': spoken, 'visual_cue': cue,
+                             'evidence': _field(block, 'Intent / evidence')})
+            seconds = None
+        else:
+            try:
+                seconds = float(_field(block, 'Estimated seconds'))
+            except ValueError as error:
+                raise ValueError('Estimated seconds must be a positive finite number') from error
+            if not math.isfinite(seconds) or seconds <= 0:
+                raise ValueError('Estimated seconds must be a positive finite number')
         beats.append({'id': name, 'choice': choice, 'seconds': seconds, 'reason': reason})
     if not beats or any(not any(b['id'].startswith(s + '.') for b in beats) for s in scenes):
         raise ValueError('each scene needs at least one beat')
+    if narrated:
+        return {'format': version[1], 'timing_status': 'awaiting_audio',
+                'segment_gap_seconds': 1.0, 'estimated_total_seconds': None,
+                'timeline': beats, 'narration': segments,
+                'interpretation': 'Script structure only; generate and measure audio before timing/code generation. One second between segments, including scene boundaries, with no leading/trailing gap.'}
     totals = {choice: sum(b['seconds'] for b in beats if b['choice'] == choice) for choice in CHOICES}
     longest, run = [], []
     for beat in beats:

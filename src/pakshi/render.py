@@ -9,7 +9,7 @@ import subprocess
 import sys
 import tempfile
 
-from pakshi.storyboard import check_run_plan
+from pakshi.storyboard import check_run_plan, check_storyboard
 
 
 ENTRY_SCENE = "MainScene"
@@ -30,7 +30,7 @@ def _new_log(run_dir: Path) -> tuple[Path, Path]:
         number += 1
 
 
-def render_run(run_dir: Path, *, code_reviewed: bool = False, timeout: int = 300, plan_format: str | None = None) -> Path:
+def render_run(run_dir: Path, *, code_reviewed: bool = False, timeout: int = 300, plan_format: str | None = None, speech_timing: Path | None = None) -> Path:
     """Check inputs and render the fixed scene, retaining each attempt's output."""
     if not code_reviewed:
         raise ValueError("inspect scenes.py before execution, then pass --code-reviewed")
@@ -38,6 +38,15 @@ def render_run(run_dir: Path, *, code_reviewed: bool = False, timeout: int = 300
         raise ValueError("timeout must be a positive number of seconds")
     run_dir = run_dir.resolve()
     selected_format = check_run_plan(run_dir, plan_format)
+    narration, audio = None, None
+    narrated = selected_format == "storyboard" and check_storyboard(run_dir).get("format") == "storyboard-v3"
+    if narrated:
+        if speech_timing is None:
+            raise ValueError("narrated rendering requires --speech-timing with retained, measured audio")
+        from pakshi.speech import validate_timing
+        narration, audio = validate_timing(run_dir, speech_timing.resolve())
+    elif speech_timing is not None:
+        raise ValueError("speech timing requires storyboard-v3")
     code = run_dir / "scenes.py"
     try:
         tree = ast.parse(code.read_text(encoding="utf-8"), filename=str(code))
@@ -45,6 +54,14 @@ def render_run(run_dir: Path, *, code_reviewed: bool = False, timeout: int = 300
         raise ValueError(f"scenes.py:{error.lineno}: {error.msg}") from error
     if not any(isinstance(node, ast.ClassDef) and node.name == ENTRY_SCENE for node in tree.body):
         raise ValueError(f"scenes.py: define a top-level class {ENTRY_SCENE}(Scene)")
+
+    if narration is not None:
+        from pakshi.speech import digest
+        binding = [node.value.value for node in tree.body if isinstance(node, ast.Assign)
+                   and any(isinstance(t, ast.Name) and t.id == 'SPEECH_MANIFEST_SHA256' for t in node.targets)
+                   and isinstance(node.value, ast.Constant)]
+        if binding != [digest(speech_timing)]:
+            raise ValueError('scenes.py must bind SPEECH_MANIFEST_SHA256 to the reviewed timing manifest')
 
     log, media = _new_log(run_dir)
     command = [
@@ -91,10 +108,23 @@ def render_run(run_dir: Path, *, code_reviewed: bool = False, timeout: int = 300
                 numbers = [int(frame.stem) for frame in frames]
                 if numbers != list(range(numbers[0], numbers[0] + len(numbers))):
                     raise ValueError("PNG sequence has missing or unordered frame numbers")
+                if narration is not None:
+                    from pakshi.speech import check_speech_log
+                    output.flush()
+                    check_speech_log(log.read_text(), narration)
+                    if abs(len(frames)/15 - narration['total_samples']/24000) > 1/15 + 1e-6:
+                        raise ValueError('video frame count differs from measured speech timeline')
                 video = media / "MainScene.mp4"
+                export_options = options
+                audio_input = []
+                if audio is not None:
+                    audio_input = ['-i', str(audio)]
+                    export_options = [option for option in options if option != '-an'] + [
+                        '-map', '0:v:0', '-map', '1:a:0', '-c:a', 'aac', '-b:a', '160k',
+                        '-af', 'apad', '-t', str(len(frames)/15)]
                 execute(["ffmpeg", "-hide_banner", "-loglevel", "error", "-n",
                          "-framerate", "15", "-start_number", str(numbers[0]),
-                         "-i", str(sequences[0] / "%04d.png"), *options,
+                         "-i", str(sequences[0] / "%04d.png"), *audio_input, *export_options,
                          "-movflags", "+faststart", str(video)], "NVENC export")
                 if not video.exists() or video.stat().st_size == 0:
                     raise ValueError("NVENC did not produce a nonempty MainScene.mp4")

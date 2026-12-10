@@ -7,7 +7,7 @@ from pakshi.storyboard_report import _field, report_file
 
 
 def check_storyboard(run_dir: Path) -> dict:
-    """Check v2 beat structure and explicit inclusive source ranges per scene."""
+    """Check v2/v3 beat structure and explicit inclusive source ranges per scene."""
     report = report_file(run_dir / "storyboard.md")
     source = load_source(run_dir)
     text = (run_dir / "storyboard.md").read_text(encoding="utf-8")
