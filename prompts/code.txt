@@ -73,13 +73,20 @@ Layout conventions for a 16:9 frame:
   long text into successive events; do not solve overflow with tiny text.
 - Keep labels attached to their entities without crossing arrows or other labels.
 - Animate changes that explain the mechanism; use restrained transitions.
-- Choose draw/fade/type entrances explicitly; default supporting elements to fade.
+- Choose draw/fade/type entrances explicitly. Headings, labels, numbers, short
+  formulas/comparisons and other short text default to fade, as do supporting
+  objects. General text helpers must default to fade; select typing explicitly
+  only for substantial passages (roughly a sentence or more) or explanatory body
+  text in text-heavy differences, comparisons and summaries. Short headings and
+  labels still fade in those scenes. Do not use Text's type as the reason to type.
   Use Presentation.present/dismiss/read_hold/action for visible changes, with
   stable scene-prefixed IDs. All exits fade; no Uncreate/Unwrite or visible pops.
   Route temporary markers through helpers too. Direct add/remove/clear/play/wait
   bypasses require code review; do not hide exits as opacity-changing actions.
-- Type text-heavy content using the helper; Comparison introduces distinct header
-  bands, then typed headers/rows. Reading holds begin only after typing completes.
+- Type qualifying substantial/text-heavy explanatory content using the helper.
+  Comparison introduces distinct header bands and faded headers; short rows fade
+  by default. Opt into row(..., entrance='type') for substantial explanatory rows.
+  Reveal rows in reading order. Reading holds begin after their entrances finish.
   Split overflowing comparisons instead of making text tiny. Call finish once
   at the end after dismissing all tracked objects. Do not download assets.
 - Hold each key statement long enough to read; avoid flashing essential caveats.

@@ -123,7 +123,7 @@ class Presentation:
 
 
 class Comparison:
-    """Two columns with explicit header bands; type one row at a time."""
+    """Two columns with faded headings and rows; typing is an explicit row choice."""
     def __init__(self, presentation, entity_id='comparison', *, top=1.8, row_gap=0.65):
         self.p = presentation
         self.id = entity_id
@@ -132,13 +132,13 @@ class Comparison:
         self.ids = []
         self.rows = 0
 
-    def _pair(self, left, right, y, prefix, size):
+    def _pair(self, left, right, y, prefix, size, entrance='fade'):
         for column, words, x in [('left', left, -3), ('right', right, 3)]:
             item = Text(words, font='DejaVu Sans', font_size=size).move_to([x, y, 0])
             if item.width > 5.1 or item.height > self.row_gap - 0.1:
                 raise ValueError('comparison text needs shorter wording or an explicit line break')
             key = f'{self.id}.{prefix}.{column}'
-            self.p.present(item, key, entrance='type')
+            self.p.present(item, key, entrance=entrance)
             self.ids.append(key)
 
     def headers(self, left, right):
@@ -154,13 +154,13 @@ class Comparison:
         self.ids.append(key)
         self._pair(left, right, self.top, 'header', 25)
 
-    def row(self, left, right, *, read_seconds):
+    def row(self, left, right, *, read_seconds, entrance='fade'):
         if not self.ids:
             raise ValueError('introduce column headers before rows')
         y = self.top - (self.rows + 1) * self.row_gap
         if y < -1.5:
             raise ValueError('comparison is full; split the content into another beat')
-        self._pair(left, right, y, f'row{self.rows}', 22)
+        self._pair(left, right, y, f'row{self.rows}', 22, entrance=entrance)
         self.rows += 1
         self.p.read_hold(read_seconds)
 

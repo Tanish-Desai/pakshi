@@ -35,9 +35,13 @@ Keep captions/labels separate from spoken text. Include a narrated opening title
 Split beats when separate speech synchronization points are needed.
 Do not emit Estimated seconds or LLM-selected speech pauses. Narration supplies
 scene/beat start and completion boundaries, not animation run_time. Preserve the
-presentation heuristics: draw when construction explains the object, type new
-text/formulas when appropriate, fade supporting entrances and all exits, and
-retain normal motion/typing durations. Wait on the completed composition if
+presentation heuristics: fade headings, labels, numbers, short formulas and
+other short text by default. Reserve typing for substantial passages (roughly
+a sentence or more) or explanatory body text in text-heavy differences,
+comparisons and summaries; headings and short labels in those scenes still fade.
+Do not type merely because an object contains text. Specify the choice per
+entity, with a reason for typing. Draw when construction explains an object;
+fade supporting entrances and all exits. Retain normal motion/typing durations. Wait on the completed composition if
 speech runs longer; do not stretch actions to a fraction of clip duration.
 There remains exactly one second between beats, including scene boundaries.
 Sentence pauses within a beat are a separate synthesis setting.

@@ -73,7 +73,11 @@ Narration controls scene/beat boundaries: the visual explanation must remain
 active until its narration has finished. It does not set animation speed or
 select effects. Preserve Presentation's draw/type/fade choices, normal entrance,
 exit, action and character-based typing timings. Choose draw for meaningful
-construction, type for appropriate new text/formulas, and fade for supporting
+construction. Fade headings, labels, numbers, short formulas and other short
+text by default. Reserve typing for substantial passages (roughly a sentence or
+more) or explanatory body text in text-heavy differences, comparisons and
+summaries; short headings/labels still fade there. General text helpers default
+to fade, with typing selected explicitly for qualifying passages. Fade supporting
 entrances and all exits. Do not replace these choices with uniform fades or
 scale action duration as a percentage of the audio clip. Keep the completed
 composition visible when speech outlasts its animation. A visual sequence that

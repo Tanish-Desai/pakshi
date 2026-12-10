@@ -32,15 +32,24 @@ headings near the top and subtext near the bottom, reserving the expanded middle
 area for visuals. Check the layout at delivered size before acceptance.
 
 Give each entity an entrance (`draw`, `fade`, or `type`) and an exit (`fade`).
-Use fade by default for supporting objects, draw when construction helps explain
-the object or connection, and typing for text-heavy explanations/comparisons.
+Fade in headings, labels, numbers, short formulas/comparisons and other short
+text by default, including headings in text-heavy scenes. Use draw when
+construction helps explain an object or connection. Reserve typing for a
+substantial passage (roughly a sentence or more) or the explanatory body of a
+text-heavy scene, such as differences, a comparison or a summary. A short label
+inside such a scene still defaults to fade. Choose by the text's role and amount,
+not merely because it is a Text object; no rigid character threshold is needed.
+General text helpers must default to fade; opt into typing explicitly for each
+qualifying passage.
 State an exception explicitly rather than drawing every object automatically.
 Avoid visible instant additions/removals, including temporary moving markers.
 Do not reverse a draw, erase text, or use `Uncreate`/`Unwrite` for exits.
 
 Introduce comparison headers before body rows. Use distinct header bands or
-underlines and consistent column alignment. Type one row at a time, and start
-its static reading hold only after all its text has finished appearing.
+underlines and consistent column alignment. Fade headers and short rows;
+explicitly select typing for substantial explanatory rows in text-heavy
+comparisons. Reveal one row at a time, and start its static reading hold only
+after all its text has finished appearing.
 
 ## Code interface
 
@@ -58,7 +67,8 @@ p.dismiss('availability.label', 'availability.explanation', 'availability.region
 table = Comparison(p, 'recap.comparison')
 table.headers('Traditional Multi-AZ', 'Read replicas')
 p.read_hold(2)
-table.row('Availability', 'Read scaling', read_seconds=3)
+table.row('Availability', 'Read scaling', read_seconds=3)  # short cells fade
+# For substantial explanatory rows, opt in with row(..., entrance='type').
 table.dismiss()
 p.finish()  # once at video end, after every tracked object has exited
 ```
@@ -67,7 +77,10 @@ Generate a top-level `MainScene(Scene)` and import these helpers rather than
 copying them into each generated file. Namespace IDs with scene IDs; retain the
 same ID when an entity carries across scenes. Group objects before presenting
 them and do not separately register a parent and its already-visible children.
-`type` accepts a single Manim `Text`; type text groups item by item. `action`
+`Comparison.headers()` fades headings. `Comparison.row()` defaults to fade;
+pass `entrance='type'` only for qualifying explanatory rows. It does not infer
+text length or choose the treatment for the agent.
+`type` accepts a single Manim `Text`; type substantial text groups item by item. `action`
 accepts ordinary animations and `.animate` builders for existing objects, and
 rejects animations declared as entrances/removals. Do not use it to hide objects
 by setting opacity or to introduce untracked children.

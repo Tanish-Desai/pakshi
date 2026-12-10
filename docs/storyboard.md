@@ -147,9 +147,13 @@ Typing, fades, moving cards and icons do not by themselves turn text into a
 mechanism. Helpers implement the chosen explanation; they must not select it.
 
 For new helper-based runs, specify each entity's entrance as `draw`, `fade`, or
-`type`, and its exit as `fade`. Text-heavy comparisons type headers and rows in
-reading order; headers need a distinct band or underline. Reading holds start
-after typing completes. Avoid instant visible additions/removals and reverse-
+`type`, and its exit as `fade`. Headings, labels, numbers, short formulas and
+other short text default to fade. Reserve typing for substantial passages
+(roughly a sentence or more) or explanatory body text in text-heavy differences,
+comparisons and summaries; their short headings/labels still fade. Record why a
+passage warrants typing. Comparison headers fade and need a distinct band or
+underline; reveal body rows in reading order with fade for short rows and typing
+only for qualifying explanatory rows. Reading holds start after entrances finish. Avoid instant visible additions/removals and reverse-
 draw exits. See [presentation helpers and verification](presentation.md).
 
 Animate a change when seeing that change helps explain the mechanism. Use a
