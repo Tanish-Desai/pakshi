@@ -1,6 +1,7 @@
 """Render inspected local code. Environment cleanup is not a security sandbox."""
 
 import ast
+import json
 import os
 from pathlib import Path
 import shutil
@@ -47,8 +48,8 @@ def render_run(run_dir: Path, *, code_reviewed: bool = False, timeout: int = 300
 
     log, media = _new_log(run_dir)
     command = [
-        sys.executable, "-m", "manim", "render", "-ql", "--renderer", "cairo",
-        "--format", "mp4", "--disable_caching", "--progress_bar", "none",
+        sys.executable, "-m", "pakshi.render_frames", "render", "-ql", "--renderer", "cairo",
+        "--format", "png-sequence", "--disable_caching", "--progress_bar", "none",
         "--media_dir", str(media), "--output_file", ENTRY_SCENE,
         str(code), ENTRY_SCENE,
     ]
@@ -65,18 +66,42 @@ def render_run(run_dir: Path, *, code_reviewed: bool = False, timeout: int = 300
                 output.write(f"Plan format: {selected_format}\n")
                 output.write(f"Entry scene: {ENTRY_SCENE}\nCode review acknowledged: yes\n")
                 output.flush()
-                result = subprocess.run(
-                    command, cwd=folder, env=environment, stdout=output,
-                    stderr=subprocess.STDOUT, timeout=timeout, check=False,
-                )
-        if result.returncode:
-            raise ValueError(f"Manim exited with code {result.returncode}")
-        videos = list(media.rglob(f"{ENTRY_SCENE}.mp4"))
-        if len(videos) != 1 or videos[0].stat().st_size == 0:
-            raise ValueError("Manim did not produce one nonempty MainScene.mp4")
-        return videos[0]
+                def execute(command, stage):
+                    output.write(f"Stage: {stage}\nCommand: {json.dumps(command)}\n")
+                    output.flush()
+                    result = subprocess.run(
+                        command, cwd=folder, env=environment, stdout=output,
+                        stderr=subprocess.STDOUT, timeout=timeout, check=False,
+                    )
+                    if result.returncode:
+                        raise ValueError(f"{stage} exited with code {result.returncode}")
+
+                options = ["-an", "-c:v", "h264_nvenc", "-preset", "p5",
+                           "-rc", "vbr", "-cq", "18", "-b:v", "0", "-g", "15",
+                           "-bf", "0", "-pix_fmt", "yuv420p"]
+                execute(["ffmpeg", "-hide_banner", "-loglevel", "error", "-f", "lavfi",
+                         "-i", "color=c=black:s=854x480:r=15", "-t", "1",
+                         *options, "-f", "null", "-"], "NVENC preflight (no CPU fallback)")
+                execute(command, "Manim PNG render")
+                sequences = list(media.glob("images/**/MainScene"))
+                sequences = [path for path in sequences if path.is_dir() and list(path.glob("*.png"))]
+                if len(sequences) != 1:
+                    raise ValueError("Manim did not produce one PNG sequence")
+                frames = sorted(sequences[0].glob("*.png"))
+                numbers = [int(frame.stem) for frame in frames]
+                if numbers != list(range(numbers[0], numbers[0] + len(numbers))):
+                    raise ValueError("PNG sequence has missing or unordered frame numbers")
+                video = media / "MainScene.mp4"
+                execute(["ffmpeg", "-hide_banner", "-loglevel", "error", "-n",
+                         "-framerate", "15", "-start_number", str(numbers[0]),
+                         "-i", str(sequences[0] / "%04d.png"), *options,
+                         "-movflags", "+faststart", str(video)], "NVENC export")
+                if not video.exists() or video.stat().st_size == 0:
+                    raise ValueError("NVENC did not produce a nonempty MainScene.mp4")
+                output.write(f"PNG frames: {len(frames)}\nVideo: {video}\n")
+        return video
     except subprocess.TimeoutExpired as error:
-        raise ValueError(f"Manim exceeded {timeout} seconds; see {log}") from error
+        raise ValueError(f"Render stage exceeded {timeout} seconds; see {log}") from error
     except (OSError, ValueError) as error:
         raise ValueError(f"{error}; see {log}") from error
     finally:

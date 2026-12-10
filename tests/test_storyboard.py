@@ -67,9 +67,8 @@ class StoryboardTests(unittest.TestCase):
     @patch('pakshi.render.subprocess.run')
     def test_storyboard_only_reaches_runner_and_records_authority(self, execute):
         def succeed(command, **kwargs):
-            media = Path(command[command.index('--media_dir') + 1])
-            media.mkdir(parents=True)
-            (media / 'MainScene.mp4').write_bytes(b'mocked output')
+            from test_render import fake_render_output
+            fake_render_output(command)
             return subprocess.CompletedProcess(command, 0)
         execute.side_effect = succeed
         render_run(self.run, code_reviewed=True)

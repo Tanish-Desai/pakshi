@@ -16,8 +16,8 @@ call a model or generate plan/code automatically.
 4. Give the assistant `prompts/code.txt`, the reviewed storyboard and review,
    saved source, and storyboard/presentation guides. Save `RUN_DIR/scenes.py`.
 5. Inspect all code, including imports and top-level statements, before execution.
-6. Use the inspected PNG/NVENC path below; the legacy direct-MP4 CLI does not
-   enforce the encoder policy yet.
+6. Run `pakshi render RUN_DIR --code-reviewed` (select `--plan-format` when both
+   plans exist). The shared runner preserves PNG holds and exports with NVENC.
 7. Inspect the video against the plan and saved source, then record findings in
    `review.json`. Repair and re-render as necessary. Keep factual uncertainty
    distinct from structural validity and render success.
@@ -48,27 +48,34 @@ encoding logs with the run review. Do not copy x264-specific options such as
 `-x264-params asm=0` to NVENC. Quality settings need validation on a real sample.
 If the driver/GPU is unavailable, report the failure without a CPU fallback.
 
-The current `pakshi render` command still requests Manim's direct MP4 output;
-it does not select NVENC. Use the explicit PNG-sequence/FFmpeg export path for
-this policy until the standard runner is integrated (P1 — Fix, linked to S-012).
-This does not establish that the earlier missing-region issue is resolved.
+### Shared PNG/NVENC runner (2026-12-10)
 
-### Existing direct MP4 runner
+The runner performs an actual NVENC preflight before drawing, renders retained
+PNG frames, then invokes FFmpeg with `h264_nvenc`. There is no CPU fallback.
+GPU access is required; device restrictions can prevent preflight even when the
+host GPU works. Each stage's command and output are retained in the attempt log.
+
+A child-process image-writer adapter expands Manim's frozen-frame repetition
+into individual PNGs. Scenes use normal `wait()` calls; no custom hold override
+is needed. It preserves Manim's native wait/updater timing rather than imposing
+static waits. The adapter is tested with Manim 0.22.1 and depends on its internal
+writer API; changes to that API need verification. Fresh-camera/full-redraw
+chapter overrides remain separate: no general missing-region repair is claimed.
 
 The runner checks the saved source and plan, parses Python for syntax, requires
 a top-level `MainScene` class, and invokes the current Python environment's
 Manim. A syntax check does not prove safety or that the class works.
 
-Rendering uses Cairo, MP4, and a 480p/15fps preview without opening a player.
-It has a five-minute default timeout; use `--timeout SECONDS` if a reviewed scene
+Rendering uses Cairo PNGs and a silent NVENC MP4 at 480p/15fps without opening a player.
+Each external stage has a five-minute default timeout; use `--timeout SECONDS` if a reviewed scene
 needs a different limit. `--code-reviewed` acknowledges inspection of the current
 code; it does not perform an automated safety review.
 
 Every attempt keeps a numbered log (`render-001.log`, etc.) and its own media
 folder (`media/attempt-001/`, etc.). `render.log` is a copy of the latest attempt's
 log. Re-rendering preserves earlier attempts. A failure prints a readable reason
-and log path; a success prints the video path. A successful exit without a
-nonempty `MainScene.mp4` is treated as a failure. The runner never writes or
+and log path; a success prints the video path. Missing/non-contiguous PNGs, failed encoding, or a missing/empty
+`MainScene.mp4` are treated as failures. PNGs remain available for inspection. The runner never writes or
 marks visual checks in `review.json` automatically.
 
 Manim runs from a temporary working directory with a temporary home/config/cache

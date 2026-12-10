@@ -5,7 +5,7 @@ assistant must use -c:v h264_nvenc. Follow docs/rendering.md for preflight and
 PNG-sequence export. If NVENC is unavailable, report the blocker; do not silently
 fall back to libx264. This applies to the operator's export step, not subprocess
 calls inside generated scenes.py. Cairo frame drawing remains separate from
-NVENC encoding. The existing CLI MP4 path does not enforce this policy yet.
+NVENC encoding. The shared CLI performs NVENC preflight, PNG rendering and NVENC encoding.
 
 Inputs supplied by the operator:
 - Reviewed storyboard.md, its explanation/source review, and matching source.md/source.json.
@@ -69,8 +69,7 @@ Layout conventions for a 16:9 frame:
 
 Return Python only, with no Markdown fences. Do not execute it. The operator
 must inspect the code before rendering. Current H.264 exports must use the
-PNG/NVENC path in docs/rendering.md; do not use the direct MP4 CLI path
-until it enforces the project encoder policy. Check helper logs with
+shared PNG/NVENC runner documented in docs/rendering.md. Check helper logs with
 python -m pakshi.presentation_checks RUN_DIR/render.log --code RUN_DIR/scenes.py.
 The runner uses Cairo, a 480p/15fps preview, and the fixed MainScene entry point.
 It is not a security sandbox. A successful render still requires visual review
@@ -88,3 +87,8 @@ add camera motion for emphasis, larger already-readable labels, variety, or to
 demonstrate the helper. Zero zooms is valid; retain a stationary overview when
 none are justified. If a planned zoom appears unnecessary, raise it in review
 before code rather than inventing extra detail to justify the move.
+
+Shared export update (2026-12-10): use normal Manim wait() calls; do not generate
+run-local PNG hold loops or export scripts. `pakshi render` preserves repeated
+PNG frames and encodes with NVENC. Existing full-redraw/fresh-camera overrides
+are separate from this hold fix; do not silently remove them from older scenes.

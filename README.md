@@ -99,12 +99,15 @@ A valid structure does not establish that a plan faithfully explains the source.
 
 ## Render inspected code
 
-After reviewing the plan and inspecting `RUN_DIR/scenes.py`:
+After reviewing the plan and inspecting `RUN_DIR/scenes.py` (including imports):
 
 ```bash
 pakshi render RUN_DIR --code-reviewed
 ```
 
+The shared runner preserves static PNG holds and exports with `h264_nvenc`
+after an actual GPU preflight; there is no CPU fallback. Scenes use normal
+Manim `wait()` calls. PNG frames remain available for inspection.
 The fixed entry scene is `MainScene`. Each attempt retains its own log and
 media folder. See [the assisted workflow](docs/rendering.md) and the
 [hand-authored setup sample](examples/workflow_setup/README.md).

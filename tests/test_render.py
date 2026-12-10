@@ -61,7 +61,7 @@ class RenderTests(unittest.TestCase):
 
     @patch('pakshi.render.subprocess.run', return_value=subprocess.CompletedProcess([], 0))
     def test_no_video_is_not_success(self, execute):
-        with self.assertRaisesRegex(ValueError, 'did not produce'):
+        with self.assertRaisesRegex(ValueError, 'PNG sequence'):
             render_run(self.run, code_reviewed=True)
 
     @patch.dict(os.environ, {'AWS_SECRET_ACCESS_KEY': 'test-secret', 'PYTHONPATH': '/fake'})
@@ -71,9 +71,7 @@ class RenderTests(unittest.TestCase):
             self.assertNotIn('AWS_SECRET_ACCESS_KEY', kwargs['env'])
             self.assertNotIn('PYTHONPATH', kwargs['env'])
             self.assertNotEqual(kwargs['cwd'], str(self.run))
-            media = Path(command[command.index('--media_dir') + 1])
-            media.mkdir(parents=True)
-            (media / 'MainScene.mp4').write_bytes(b'synthetic test output, not a real video')
+            fake_render_output(command)
             return subprocess.CompletedProcess(command, 0)
         execute.side_effect = succeed
         first = render_run(self.run, code_reviewed=True)
@@ -83,3 +81,14 @@ class RenderTests(unittest.TestCase):
         self.assertTrue(first.exists())
         self.assertTrue(second.exists())
         self.assertEqual((self.run / 'render-001.log').read_bytes(), first_log)
+
+
+def fake_render_output(command):
+    if '--media_dir' in command:
+        media = Path(command[command.index('--media_dir') + 1])
+        frames = media / 'images/scenes/MainScene'
+        frames.mkdir(parents=True)
+        (frames / '0000.png').write_bytes(b'synthetic PNG')
+        (frames / '0001.png').write_bytes(b'synthetic PNG')
+    elif command[-1].endswith('.mp4'):
+        Path(command[-1]).write_bytes(b'synthetic video')

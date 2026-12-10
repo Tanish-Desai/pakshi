@@ -25,7 +25,7 @@ def main() -> None:
     render.add_argument("run_dir", type=Path)
     render.add_argument("--plan-format", choices=("storyboard", "json"), help="Required when both planning files exist")
     render.add_argument("--code-reviewed", action="store_true", help="Confirm scenes.py was inspected before execution")
-    render.add_argument("--timeout", type=int, default=300, help="Maximum render seconds (default: 300)")
+    render.add_argument("--timeout", type=int, default=300, help="Maximum seconds per render/export stage (default: 300)")
     args = parser.parse_args()
     try:
         if args.command == "prepare":
