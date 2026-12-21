@@ -24,9 +24,9 @@ def api_keys(provider):
             keys = json.loads(os.environ[name+'S'])
         except ValueError:
             raise ValueError(name+'S must be a JSON array of nonempty strings') from None
-        if (not isinstance(keys, list) or not keys or len(keys)>4
+        if (not isinstance(keys, list) or not keys or len(keys)>5
                 or any(not isinstance(k,str) or not k.strip() for k in keys)):
-            raise ValueError(name+'S requires one to four nonempty keys')
+            raise ValueError(name+'S requires one to five nonempty keys')
     else:
         keys = [os.environ.get(name)]
     if provider == 'gemini' and not keys[0]:

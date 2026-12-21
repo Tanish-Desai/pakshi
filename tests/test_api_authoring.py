@@ -175,21 +175,24 @@ class APITests(unittest.TestCase):
             calls=[]
             def http(command, **kw):
                 calls.append((command[3],kw['env']['GEMINI_API_KEY']))
-                if len(calls)<4:
+                if len(calls)<6:
                     return subprocess.CompletedProcess(command,1,'',json.dumps({'http_status':404}))
                 return subprocess.CompletedProcess(command,0,json.dumps(response('gemini')),'')
-            with patch.dict(os.environ,{'GEMINI_API_KEYS':'["a","b"]'},clear=True), \
+            with patch.dict(os.environ,{'GEMINI_API_KEYS':'["a","b","c","d","e"]'},clear=True), \
                  patch('pakshi.api_authoring.subprocess.run',side_effect=http):
                 result=generate_api(req,root/'one',provider='gemini',base='http://localhost',history_dir=root/'history',fallback_models=['secondary'])
             self.assertEqual(result['status'],'completed')
-            self.assertEqual([key for _,key in calls],['a','b','a','b'])
-            self.assertIn('/primary:',calls[1][0]);self.assertIn('/secondary:',calls[2][0])
+            self.assertEqual([key for _,key in calls],['a','b','c','d','e','a'])
+            self.assertIn('/primary:',calls[4][0]);self.assertIn('/secondary:',calls[5][0])
 
     def test_key_pool_validation_and_ollama_auth_rotation(self):
         from pakshi.api_authoring import api_keys
-        for value in ('[]','not-json','[""]','[1]','["a","b","c","d","e"]'):
+        for value in ('[]','not-json','[""]','[1]','["a","b","c","d","e","f"]'):
             with patch.dict(os.environ,{'GEMINI_API_KEYS':value},clear=True):
                 with self.assertRaises(ValueError):api_keys('gemini')
+        for provider, name in (('gemini','GEMINI_API_KEYS'), ('ollama','OLLAMA_API_KEYS')):
+            with patch.dict(os.environ,{name:'["a","b","c","d","e"]'},clear=True):
+                self.assertEqual(api_keys(provider),['a','b','c','d','e'])
         with patch.dict(os.environ,{'GEMINI_API_KEYS':'["a","a","b"]'},clear=True):
             self.assertEqual(api_keys('gemini'),['a','b'])
         with tempfile.TemporaryDirectory() as d, patch.dict(os.environ,{'OLLAMA_API_KEYS':'["a","b"]'},clear=True):

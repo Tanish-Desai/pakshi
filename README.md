@@ -106,7 +106,7 @@ or private shell input, not committed files or command-line arguments. Array sha
 ["FIRST_KEY", "SECOND_KEY"]
 ```
 
-Up to four nonempty keys are accepted; duplicates are removed. For the current
+Up to five nonempty keys are accepted; duplicates are removed. For the current
 model, try each key before considering a Gemini model fallback. HTTP 401/403,
 404, 429 and 5xx can advance the key slot. Authentication-only exhaustion stops
 rather than downgrading models. Each model/key pair gets one call within the

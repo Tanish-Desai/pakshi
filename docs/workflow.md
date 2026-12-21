@@ -474,7 +474,7 @@ checks were performed; fixture tests do not establish equal output quality.
 
 ### Key selection precedes model fallback
 
-`GEMINI_API_KEYS` and `OLLAMA_API_KEYS` accept JSON arrays of up to four keys,
+`GEMINI_API_KEYS` and `OLLAMA_API_KEYS` accept JSON arrays of up to five keys,
 with duplicates removed; plural variables override their singular equivalents.
 Local Ollama still works without a key. Key values are not run configuration:
 only selected_key_slot, active_key_slot and per-call slot numbers are retained.
@@ -483,7 +483,7 @@ After all slots fail, Gemini advances a model only if at least one failure was
 404/429/5xx. All-auth failures stop. Invalid output, timeout, connection failures,
 400 errors and safety blocks do not trigger cycling. One request per unique
 model/key pair with a shared overall deadline. No cross-provider switching.
-A configured chain has at most five models and four keys (20 subcalls per turn).
+A configured chain has at most five models and five keys (25 subcalls per turn).
 
 Gemini key pools replay visible text rather than opaque signatures because keys
 may belong to different projects. The native transcript is preserved. Keep key
