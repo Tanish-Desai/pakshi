@@ -216,7 +216,12 @@ class APITests(unittest.TestCase):
         class Handler(BaseHTTPRequestHandler):
             def do_POST(self):
                 if self.path == '/status':
-                    self.send_response(429);self.end_headers();self.wfile.write(b'secret error body');return
+                    self.send_response(429)
+                    self.send_header('Retry-After','7')
+                    self.end_headers()
+                    self.wfile.write(json.dumps({'error':{'message':'secret error body','details':[
+                        {'@type':'type.googleapis.com/google.rpc.RetryInfo','retryDelay':'12s'}]}}).encode())
+                    return
                 received.append((self.headers.get('x-goog-api-key'),
                                  json.loads(self.rfile.read(int(self.headers['Content-Length']))), self.headers.get('Authorization')))
                 self.send_response(200); self.end_headers()
@@ -235,7 +240,7 @@ class APITests(unittest.TestCase):
             error = subprocess.run([sys.executable,str(Path(api.__file__).resolve()),'--http',
                        f'http://127.0.0.1:{server.server_port}/status','gemini'],
                        input='{}',capture_output=True,text=True,env=env,timeout=10)
-            self.assertEqual(json.loads(error.stderr), {'http_status':429})
+            self.assertEqual(json.loads(error.stderr), {'http_status':429,'retry_after':12})
             self.assertNotIn('secret error body', error.stdout+error.stderr)
             self.assertEqual(received[0][2],'Bearer synthetic-ollama')
             self.assertIsNone(received[0][0])

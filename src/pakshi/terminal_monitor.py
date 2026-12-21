@@ -80,6 +80,8 @@ class TerminalMonitor:
         if event.get('model'):
             attempt = f"{event['stage']}-{event['attempt']:03d}"
             row = next((row for row in report(self.run)['attempts'] if row['attempt'] == attempt), None)
+            if row and row.get('selected_model') and row['selected_model'] != event['model']:
+                lines.append('  Used model: ' + clean(row['selected_model']))
             usage = row['usage'] if row else {}
             def value(key):
                 n = usage.get(key)
@@ -123,6 +125,11 @@ class TerminalMonitor:
                 status = 'Finished: ' + result['state'].get('completion', {}).get('status', 'complete')
             self.current = None
             self.summary = [clean(status)]
+            if pauses and 'advice' in pause:
+                advice = pause['advice']
+                status = clean(advice['status'])
+                path = pause['artifacts'][pause['gate'] + '_critique']['path']
+                self.summary.append(f'Model advice: {status} | {clean(path)}')
             for name in ('storyboard', 'code', 'video'):
                 ref = result['state'].get('artifacts', {}).get(name)
                 if ref: self.summary.append(f'{name}: {clean(ref["path"])}')

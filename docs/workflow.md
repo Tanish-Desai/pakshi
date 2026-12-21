@@ -30,7 +30,7 @@ venv/bin/python pakshi.py workflow start runs/my_single_session \
   --single-session --monitor
 ```
 
-This makes a real Codex request and pauses for storyboard review. It uses one
+This makes real Codex requests and pauses for storyboard review. It uses one
 persistent `gpt-6.1-sol` conversation at **high** effort for the storyboard,
 direct Manim Python, and all repairs/revisions. After storyboard approval,
 guarded CUDA speech measures narration before that same conversation writes
@@ -60,7 +60,7 @@ and use hash-bound JSON decisions to resume; do not edit retained run files.
 Keep the Codex session history available for subsequent revisions.
 
 Direct-code requests in single-session mode have a 1,800-second wall-clock
-limit, including revisions that return the complete Python file. Other direct-code
+limit, including targeted revisions. Other direct-code
 calls retain a 900-second limit on both creation and repair. The generic repair
 limit no longer shortens code turns to 600 seconds. These remain bounded calls;
 timeouts pause for investigation without automatic retry or counter resets.
@@ -69,21 +69,49 @@ The single session registry is `workflow/authoring/single.json`. Stage attempts,
 usage, source bindings and review decisions remain separate retained records.
 Usage baselines follow the shared conversation across stage changes. Missing or
 uncertain identity blocks recovery rather than creating another conversation.
-The existing limits remain three storyboard calls and three code calls, with
-explicit code-budget extensions available through review decisions.
+New single-session runs allow three storyboard candidates and five code
+candidates, including patches. API generation failures count separately, up to
+three failed turns per stage. Code budget extensions remain explicit. Three
+exports allow at most two rerenders after an initial export.
 
 Resume normally, without `--single-session`; the mode is saved at start and
 cannot be switched on an existing run. Existing checkpoints keep their saved paths; `--semantic` explicitly selects the experimental path for a new run. Configure installed offline speech
 prerequisites as described below. Rendering still requires explicit permission
 and exact-code review; resource guards and NVENC preflight still apply.
 
-This mode implements shared conversation history and direct code authoring.
-It does **not** reproduce all conditions of the earlier
-[single-session trial](sol-high-single-session.md), which also allowed model tools
-and supplied render samples for model inspection. The workflow adapter continues
-to disable tools; the human/overseeing assistant reviews retained artifacts and
-samples and submits feedback. Quality and publishing readiness need a real trial.
-No model, speech or render run was performed to verify this implementation.
+### Supervised checks
+
+The CLI enables author critique for new single-session runs unless you pass
+`--no-self-review`. The library accepts `initialize(..., self_review=True)`.
+Each validated candidate gets a separate review turn in the existing session.
+Review evidence is bound to the candidate hash. Major findings recommend
+revision. An unavailable reviewer is recorded separately from a clean review.
+These steps never approve execution or user acceptance. Inspect the saved
+`workflow/attempts/critique_*/review.json` and submit a normal decision using
+all hashes in the review payload, including the critique. Requesting changes
+includes relevant findings alongside the overseer's feedback. The author
+returns exact replacements against the current hash. Stale, ambiguous or
+unchanged edits are rejected. Repeated identical errors pause for inspection.
+
+Static checks catch common helper mistakes before review. Once the reviewer
+approves code and permits rendering, Pakshi runs Manim with `-s --dry_run`
+under the render limits and a clean environment. It checks speech windows,
+presentation events, and tracked object bounds after actions on fixed cameras.
+The preflight is a separate journaled stage. Inspect failures before requesting
+changes. Its diagnostic tail accompanies code revision feedback. This check
+executes Python and still requires a trusted overseer. It cannot prove that
+all text remains visible or that motion is correct.
+
+Optional `--vision-model qwen3.5:4b` uses the local Ollama server, independently
+of author selection. Use a locally installed model with vision and structured
+output support. The verifier decodes a midpoint per beat and up to two extra
+samples near the first action and last settled state. The reviewer sees one
+sample per request with beat text and expected visual evidence. Frame hashes,
+timestamps, local token counts and findings are saved under `critique_result-*`.
+Local inference runs on the existing Ollama server outside the render cgroup.
+Author usage includes text critiques. Local frame usage stays in its own report.
+Sampled frames cannot establish full playback quality, audio or synchronization.
+
 
 ## Commands
 
@@ -179,7 +207,7 @@ synthesis or rendering before their interrupt.
 
 - Workflow 4 allows three calls each for storyboard and visual direction. The code review target routes to visual direction. Python entry points cost no model calls. Both automatic repairs
   and human revisions share those counters. Three render attempts maximum.
-- No automatic retry of CLI/authentication/network/quota errors or timeouts.
+- Direct API turns have bounded recovery within their deadline (below). CLI failures and exhausted API turns pause.
   Adapter `needs_input`, resource failures and unknown execution failures pause.
 - A blocker decision can `retry` after user investigation, `request_changes`
   targeting storyboard/code, or `stop`. It requires reviewer and comments;
@@ -458,7 +486,7 @@ Default new-run candidates after the explicit primary are gemini-3.8-flash,
 gemini-3.5-flash-lite and gemini-3.1-flash-lite; duplicates skipped. Selection
 is saved at initialization, not recomputed on resume. Older runs remain unchanged.
 Overrides: repeat --fallback-model, or --no-fallbacks; at most four fallbacks.
-No cross-provider fallback. Each unique model gets one request and the entire
+No cross-provider fallback. The entire
 chain shares the existing generation deadline. Every subcall is journaled in
 calls.json; selected_model appears in usage rows and grouping. Failed subcalls
 with unknown usage remain explicitly unreported, never counted as zero.
@@ -480,10 +508,14 @@ Local Ollama still works without a key. Key values are not run configuration:
 only selected_key_slot, active_key_slot and per-call slot numbers are retained.
 For each model, 401/403/404/429/5xx try remaining keys before model fallback.
 After all slots fail, Gemini advances a model only if at least one failure was
-404/429/5xx. All-auth failures stop. Invalid output, timeout, connection failures,
-400 errors and safety blocks do not trigger cycling. One request per unique
-model/key pair with a shared overall deadline. No cross-provider switching.
-A configured chain has at most five models and five keys (25 subcalls per turn).
+404/429/5xx. All-auth failures stop. New single-session runs use jittered
+exponential backoff for 429, 5xx and classified network interruptions. A 429
+cooldown applies to that slot for this turn. Numeric Retry-After and RetryInfo
+delays must fit the deadline. A 5xx or transient connection failure permits
+one extra recovery request per model after rotating keys (up to 30 requests
+with five keys and five models). Invalid output, TLS errors, 400 responses,
+safety blocks and the overall deadline stop the chain. Logs omit server bodies.
+Existing checkpoints keep their original retry policy.
 
 Gemini key pools replay visible text rather than opaque signatures because keys
 may belong to different projects. The native transcript is preserved. Keep key

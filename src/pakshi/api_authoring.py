@@ -1,7 +1,9 @@
-"""Direct API authors with private per-run transcripts and no automatic retries."""
+"""Direct API authors with private per-run transcripts and bounded key-first recovery."""
 import hashlib
 import json
 import os
+import random
+import math
 from pathlib import Path
 import subprocess
 import sys
@@ -96,7 +98,7 @@ def parse(provider, raw):
     return value, content, usage
 
 
-def generate_api(request, folder, *, provider, base, history_dir, expected_hash=None, fallback_models=()):
+def generate_api(request, folder, *, provider, base, history_dir, expected_hash=None, fallback_models=(), recovery=False):
     request.validate()
     folder = Path(folder); folder.mkdir(parents=True, exist_ok=False); folder.chmod(0o700)
     sid = request.session_id or str(uuid.uuid4())
@@ -145,13 +147,20 @@ def generate_api(request, folder, *, provider, base, history_dir, expected_hash=
         if len(origins) != len(saved['messages']):
             raise ValueError('conversation model ledger is inconsistent')
         metadata['calls'] = []
+        delay = 0
+        transient_count = 0
+        cooldown = {}
         for index, selected in enumerate(candidates):
             statuses = []
             success = False
-            for key_slot in key_order:
-                remaining = request.timeout() - (time.monotonic()-started)
-                if remaining <= 0:
-                    raise subprocess.TimeoutExpired('API', request.timeout())
+            slots = sorted(key_order, key=lambda k: max(0, cooldown.get(k, 0) - time.monotonic()))
+            for key_slot in slots:
+                delay = max(delay, cooldown.get(key_slot, 0) - time.monotonic())
+                if delay:
+                    if time.monotonic() - started + delay >= request.timeout():
+                        raise subprocess.TimeoutExpired('API backoff', request.timeout())
+                    time.sleep(delay)
+                    delay = 0
                 # Different keys can belong to different projects. Keep only
                 # visible assistant text when a key pool is used; never send
                 # opaque reasoning state from one project to another.
@@ -169,21 +178,50 @@ def generate_api(request, folder, *, provider, base, history_dir, expected_hash=
                 child_env = dict(env)
                 if keys[key_slot]:
                     child_env[key_name] = keys[key_slot]
+                sent = time.monotonic()
+                remaining = request.timeout() - (sent - started)
+                if remaining <= 0:
+                    raise subprocess.TimeoutExpired('API', request.timeout())
                 work = subprocess.run([sys.executable, str(Path(__file__).resolve()), '--http', endpoint, provider],
                                       input=json.dumps(body), text=True, capture_output=True, env=child_env,
                                       timeout=remaining, check=False)
                 status = None
+                detail = {}
                 if work.returncode:
                     try:
-                        status = json.loads(work.stderr).get('http_status')
+                        diagnostic = json.loads(work.stderr)
+                        status = diagnostic.get('http_status')
+                        hint = diagnostic.get('retry_after')
+                        if type(hint) in (int, float) and 0 < hint < 1e9:
+                            detail['retry_after'] = hint
+                        if diagnostic.get('cause') in ('timeout', 'connection', 'tls', 'invalid_response'):
+                            detail['cause'] = diagnostic['cause']
                     except (ValueError, AttributeError):
                         pass
                 call = {'model': selected, 'key_slot': key_slot, 'http_status': status,
                         'status': 'failed' if work.returncode else 'received'}
+                call.update(detail, elapsed_seconds=round(time.monotonic()-sent, 3))
                 metadata['calls'].append(call)
                 save(folder/'calls.json', metadata['calls'])
                 if work.returncode:
                     rotatable = type(status) is int and (status in (401,403,404,429) or 500<=status<=599)
+                    transient = type(status) is int and 500 <= status <= 599
+                    connection = detail.get('cause') in ('connection', 'timeout')
+                    if recovery and (transient or connection or status == 429):
+                        transient_count += 1
+                        delay = min(30, 5 * 2**(transient_count-1)) * random.uniform(0.9, 1.1)
+                        hint = detail.get('retry_after', 0)
+                        if status == 429:
+                            # A different project's key can still serve this turn.
+                            cooldown[key_slot] = time.monotonic() + max(hint, delay)
+                        else:
+                            delay = max(delay, hint)
+                        # One extra recovery call per model, only after its pool.
+                        if (transient or connection) and len(slots) == len(key_order):
+                            slots.append(key_slot)
+                        if connection:
+                            statuses.append(None)
+                            continue
                     if not rotatable:
                         raise RuntimeError('API request failed; key/model chain stopped')
                     statuses.append(status)
@@ -243,7 +281,30 @@ if __name__ == '__main__':
                 raise ValueError('response too large')
             sys.stdout.buffer.write(data)
     except HTTPError as error:
-        print(json.dumps({'http_status': error.code}), file=sys.stderr)
+        detail = {'http_status': error.code}
+        try:
+            hint = float(error.headers.get('Retry-After', '0'))
+            if math.isfinite(hint) and hint > 0:
+                detail['retry_after'] = hint
+        except ValueError:
+            pass
+        # Gemini may return RetryInfo even without the HTTP header. Retain only seconds.
+        try:
+            details = json.loads(error.read(65536))['error']['details']
+            for entry in details:
+                if entry.get('@type') == 'type.googleapis.com/google.rpc.RetryInfo':
+                    hint = float(entry['retryDelay'].removesuffix('s'))
+                    if math.isfinite(hint) and hint > detail.get('retry_after', 0):
+                        detail['retry_after'] = hint
+        except (ValueError, TypeError, KeyError, AttributeError, OSError):
+            pass
+        print(json.dumps(detail), file=sys.stderr)
         raise SystemExit(1)
-    except Exception:
+    except Exception as error:
+        import ssl
+        reason = getattr(error, 'reason', error)
+        cause = ('tls' if isinstance(reason, ssl.SSLError) else
+                 'timeout' if isinstance(reason, TimeoutError) else
+                 'connection' if isinstance(reason, OSError) else 'invalid_response')
+        print(json.dumps({'cause': cause}), file=sys.stderr)
         raise SystemExit(1)

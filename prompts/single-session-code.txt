@@ -62,3 +62,16 @@ editorial panels. Preserve padding and stable panel sizes across replacements;
 wrap or split instead of shrinking text. Attach arrows to panel boundaries and
 keep fills behind labels/connectors. Fade a panel and its content together;
 change .content colour rather than recolouring the whole filled group.
+
+Prefer TextPanel.label(text, width=...) for measured wrapping at the chosen font
+size. Leave height automatic unless the slot is fixed. TableView(rows, widths)
+measures a whole table. DiagramNode.label(...).connect(other) returns an arrow.
+For arrays prefer ArrayView(values). Present it once, then use array.swap(p, a, b),
+array.highlight(p, i, fixed=True), ptr = array.pointer("j", i), p.present(ptr, id),
+array.move_pointer(p, ptr, "j", j). Keep empty-region markers outside the array.
+Keep moving values above fills, fixed indices in place and pointers truthful.
+Use array.swap instead of replacing indexed children. Avoid Text.set_text.
+SpeechTimeline.begin returns a duration in seconds. Use timeline.at(offset)
+for measured beat-relative seconds and timeline.hold_until_exit(seconds=0.5)
+immediately before p.dismiss(..., seconds=0.5), then timeline.end().
+Use timeline.current for the active segment. Preserve actual sentence offsets.

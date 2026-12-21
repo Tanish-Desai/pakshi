@@ -28,6 +28,25 @@ class SpeechTimeline:
         print('PAKSHI_SPEECH ' + json.dumps({'event': 'start', 'id': segment['id'], 'time': self.scene.time}), flush=True)
         return segment['duration_seconds']
 
+    def remaining(self):
+        if self.current is None:
+            raise ValueError('no current speech window')
+        return self.current['end_sample'] / self.sample_rate - self.scene.time
+
+    def at(self, offset):
+        """Wait until a measured beat-relative offset in seconds."""
+        if self.current is None or not 0 <= offset <= self.current['duration_seconds']:
+            raise ValueError('offset outside active speech window')
+        self._wait_until(self.current['start_sample'] / self.sample_rate + offset)
+
+    def hold_until_exit(self, seconds=0.5):
+        """Reserve the same rounded frame count as Presentation.dismiss."""
+        if not math.isfinite(seconds) or seconds <= 0 or self.current is None:
+            raise ValueError('positive exit duration and active beat required')
+        fps = self.scene.camera.frame_rate
+        end = math.ceil(self.current['end_sample'] * fps / self.sample_rate - 1e-7)
+        self._wait_until((end - math.ceil(seconds * fps)) / fps)
+
     def end(self):
         segment = self.current
         if segment is None:

@@ -20,6 +20,10 @@ class FakeServices:
         self.calls.append(stage)
         if self.fail:
             return {'status': 'failed', 'failure': {'category': 'invocation'}, 'issues': []}
+        if state['settings'].get('supervised_checks') and stage in state['artifacts']:
+            base = state['artifacts'][stage]['sha256']
+            return {'status': 'completed', 'artifact': json.dumps({
+                'base': base, 'changes': [{'old': 'synthetic', 'new': 'revised'}]}), 'issues': []}
         return {'status': 'completed', 'artifact': 'bad' if self.bad else f'{stage} synthetic', 'issues': []}
 
     def validate_storyboard(self, run):

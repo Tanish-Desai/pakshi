@@ -25,7 +25,7 @@ def report(run):
         stage = folder.name.rsplit('-', 1)[0]
         if semantic and stage == 'code':
             continue
-        if stage not in ('storyboard', 'animation_plan', 'code'):
+        if stage not in ('storyboard', 'animation_plan', 'code', 'critique_storyboard', 'critique_code'):
             continue
         result, request = {}, {}
         # Prefer adapter evidence; wrapper copies must not double-count usage.
@@ -63,7 +63,7 @@ def report(run):
                 (row['model'] or 'unknown') + '/' + (row['effort'] or 'unknown') == key]) for key in groups},
             'attempts': rows, 'totals': summarize(rows),
             'by_stage': {stage: summarize([row for row in rows if row['stage'] == stage])
-                         for stage in ('storyboard', 'animation_plan', 'code')},
+                         for stage in ('storyboard', 'animation_plan', 'code', 'critique_storyboard', 'critique_code')},
             'notes': ['Cached input is a subset of input, not additional tokens.',
                       'Reasoning output is reported separately; do not add it to output without provider semantics.',
                       'Unknown fields/attempts remain unknown, not zero usage.',

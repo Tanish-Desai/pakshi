@@ -55,6 +55,9 @@ def main() -> None:
                        help="Use one authoring conversation (default for new runs)")
     modes.add_argument("--semantic", dest="single_session", action="store_false",
                        help="Use the experimental multi-session semantic workflow (start only)")
+    workflow.add_argument("--self-review", action=argparse.BooleanOptionalAction, default=None,
+                          help="Advisory author review before storyboard and code approval (default for new single sessions)")
+    workflow.add_argument("--vision-model", help="Installed local Ollama model for sampled frame review")
     workflow.add_argument("--provider", choices=("codex", "ollama", "gemini"), default=None)
     workflow.add_argument("--model", help="Required explicit model for Ollama/Gemini")
     workflow.add_argument("--ollama-url", default=None, help="Ollama server URL (default http://localhost:11434)")
@@ -83,7 +86,11 @@ def main() -> None:
                     raise ValueError("workflow start requires --source")
                 if args.model and (args.provider or "codex") == "codex":
                     raise ValueError("--model currently applies to Ollama/Gemini; Codex retains its selected policy")
-                initialize(args.source, args.run_dir, cuda_python=args.cuda_python, hf_home=args.hf_home, allow_render=args.allow_render, single_session=args.single_session is not False, provider=args.provider or "codex", api_model=args.model, ollama_url=args.ollama_url or "http://localhost:11434", fallback_models=[] if args.no_fallbacks else args.fallback_model)
+                initialize(args.source, args.run_dir, cuda_python=args.cuda_python, hf_home=args.hf_home, allow_render=args.allow_render, single_session=args.single_session is not False, provider=args.provider or "codex", api_model=args.model, ollama_url=args.ollama_url or "http://localhost:11434", fallback_models=[] if args.no_fallbacks else args.fallback_model,
+                           self_review=args.single_session is not False if args.self_review is None else args.self_review,
+                           vision_model=args.vision_model)
+            elif args.self_review is not None or args.vision_model is not None:
+                raise ValueError("review settings apply only to start")
             elif args.provider or args.model or args.ollama_url or args.fallback_model or args.no_fallbacks:
                 raise ValueError("provider, model and server are start-only; resume retains saved settings")
             elif args.single_session is not None:

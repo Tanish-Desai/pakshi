@@ -66,7 +66,7 @@ def visual_context(storyboard, segments, contract):
 
 
 class Services:
-    def generate(self, state, stage, attempt):
+    def generate(self, state, stage, attempt, *, reviewing=False):
         # Apply the explicit user policy to future calls, including resumed runs.
         semantic = state.get('version') == 4
         single_session = state['settings'].get('single_session', False)
@@ -150,7 +150,22 @@ class Services:
                     task = ('Return JSON in artifact: {"base":"exact supplied hash",'
                             '"beats":{"affected_id":[complete corrected states]}}. '
                             'Include only changed beats and keep measured cues. Shorten marks to one small symbol or omit redundant marks.')
-        inputs['repair_feedback'] = state.get('feedback', '')
+        if reviewing:
+            from pakshi.review import instructions as review_instructions
+            task = review_instructions(stage) + ' Encode that JSON as the artifact string in the usual envelope.'
+            prompt = task
+            inputs = {'sha256': state['artifacts'][stage]['sha256'], 'candidate': inputs[stage]}
+            if stage == 'storyboard':
+                inputs['numbered_source'] = '\n'.join(
+                    f'{i} {line}' for i, line in enumerate(Path(state['artifacts']['source']['path']).read_text().splitlines(), 1))
+        elif single_session and state['settings'].get('supervised_checks') and stage in state['artifacts']:
+            base = state['artifacts'][stage]
+            inputs = {'base': base['sha256'], 'current': Path(base['path']).read_text()}
+            prompt = ''
+            task = ('Repair the supplied current artifact. Return a JSON string in artifact: '
+                    '{"base":"exact supplied hash","changes":[{"old":"unique exact substring","new":"replacement"}]}. '
+                    'Make only targeted changes. Preserve all unrelated material.')
+        inputs['repair_feedback'] = '' if reviewing else state.get('feedback', '')
         inputs['code_audit'] = state.get('code_audit', [])
         sessions = state.setdefault('authoring_sessions', {})
         persistent = state['settings'].get('persistent_authoring', False)
@@ -178,7 +193,7 @@ class Services:
             feedback = state.get('feedback', '').lower()
             source_repair = stage == 'storyboard' and ('hash' in feedback or 'sha-256' in feedback)
             inputs = {key: value for key, value in inputs.items()
-                      if (semantic and key in ('base', 'repair_feedback')) or hashes[key] != previous['context_hashes'].get(key)
+                      if reviewing or key in ('base', 'current', 'repair_feedback') or hashes[key] != previous['context_hashes'].get(key)
                       or (source_repair and key in ('source', 'source_metadata'))}
         effort = 'high' if single_session else 'medium' if semantic else effort_for(state['attempts'][stage])
         if previous:
@@ -186,7 +201,7 @@ class Services:
                             'JSON envelope (status, artifact, issues). Use the supplied changed context '
                             'and revision feedback; preserve unchanged requirements from this session. '
                             'Do not execute code, use tools or grant review approval. ' + task)
-            if single_session and previous.get('stage') != stage:
+            if single_session and not reviewing and prompt and previous.get('stage') != stage:
                 instructions += '\nCurrent stage instructions:\n' + prompt
         else:
             instructions = prompt + '\n' + task
@@ -217,9 +232,10 @@ class Services:
                                   base=state['settings']['ollama_url'],
                                   history_dir=Path(state['run_dir'])/'workflow'/'conversations',
                                   expected_hash=previous.get('history_sha256') if previous else None,
-                                  fallback_models=state['settings'].get('gemini_fallback_models', []))
+                                  fallback_models=state['settings'].get('gemini_fallback_models', []),
+                                  recovery=state['settings'].get('supervised_checks', False))
         if persistent:
-            if result['status'] == 'completed':
+            if result['status'] == 'completed' and not reviewing:
                 # The session already contains its own output; do not send it
                 # back verbatim on the next validator repair.
                 hashes[stage] = hashlib.sha256(json.dumps(result['artifact'], sort_keys=True).encode()).hexdigest()
@@ -235,6 +251,19 @@ class Services:
             dump(attempt / 'authoring-session.json', sessions[session_key])
             dump(registry, sessions[session_key])
         return result
+
+    def critique(self, state, gate, folder):
+        from pakshi.review import validate_report, visual_review
+        refs = state['artifacts']
+        if gate == 'result':
+            timing = json.loads(Path(refs['timing']['path']).read_text())
+            samples = Path(refs['verification']['path']).parent / 'samples'
+            return visual_review(state['settings']['vision_model'], timing, samples, folder)
+        result = self.generate(state, gate, folder, reviewing=True)
+        dump(folder / 'adapter-result.json', result)
+        if result['status'] != 'completed':
+            raise ValueError('author review failed, inspect retained adapter result')
+        return validate_report(json.loads(result['artifact']))
 
     def validate_storyboard(self, run):
         load_source(run)
@@ -298,7 +327,33 @@ class Services:
             segments = json.loads(timing.read_text())['segments']
             validate(plan, segments)
             check_entry(code, plan, digest(timing), segments)
+        from pakshi.presentation_checks import check_runtime_calls
+        check_runtime_calls(tree)
         return audit_code(code)
+
+    def preflight(self, state, folder):
+        """Run only approved code under the same limits as the full export."""
+        from pakshi.resources import run_stage
+        from pakshi.speech import check_speech_log
+        refs = state['artifacts']
+        timing = json.loads(Path(refs['timing']['path']).read_text())
+        resources = folder / 'resources'
+        with tempfile.TemporaryDirectory(prefix='pakshi-check-') as home:
+            command = ['/usr/bin/env', '-i', '-C', home, 'PATH=' + str(Path(sys.executable).parent) + ':/usr/bin:/bin',
+                       'HOME=' + home, 'XDG_CONFIG_HOME=' + home, 'XDG_CACHE_HOME=' + home,
+                       'TMPDIR=' + home, 'LANG=C.UTF-8', 'PAKSHI_PREFLIGHT=1',
+                       '/usr/bin/timeout', str(state['settings']['render_timeout']),
+                       *module_command(sys.executable, 'pakshi.render_frames'), 'render', '-ql',
+                       '-s', '--dry_run', '--disable_caching', '--progress_bar', 'none',
+                       '--media_dir', home + '/media', refs['code']['path'], 'MainScene']
+            status = run_stage(command, resources, memory_mib=2048, reserve_mib=3072)
+        log = resources / 'process.log'
+        text = log.read_text()
+        if status:
+            raise ValueError('Manim preflight failed: ' + text[-1400:])
+        check_speech_log(text, timing)
+        check_log(text)
+        return log
 
     def heavy(self, state, stage, attempt):
         from pakshi.resources import run_stage
@@ -336,6 +391,8 @@ class Services:
             expected = attempt / 'verification.json'
             command = module_command(sys.executable, 'pakshi.workflow_stages') + [str(run),
                        state['artifacts']['timing']['path'], state['artifacts']['video']['path'], str(expected)]
+            if settings.get('vision_model'):
+                command.append('--visual-samples')
             memory = 1024
         status = run_stage(command, attempt / 'resources', memory_mib=memory, reserve_mib=3072)
         if status:
@@ -379,7 +436,7 @@ def decision_samples(text, segments):
     return rows
 
 
-def verify(run, timing, video, output):
+def verify(run, timing, video, output, *, visual_samples=False):
     """Called inside the verification guard; no chapter-specific state claims."""
     from pakshi.speech import validate_timing, check_speech_log
     from pakshi.subtitles import export_vtt
@@ -421,6 +478,14 @@ def verify(run, timing, video, output):
         middle = (segment['start_sample'] + segment['end_sample']) / 48000
         subprocess.run(['ffmpeg', '-v', 'error', '-n', '-ss', str(middle), '-i', str(video),
                         '-frames:v', '1', str(samples / f'{index:03d}.png')], check=True, timeout=60)
+    if visual_samples:
+        from pakshi.review import extra_frames
+        for i, tag, frame in extra_frames(manifest['segments'], text):
+            path = samples / f'{i:03d}-{tag}-{frame}.png'
+            subprocess.run(['ffmpeg', '-v', 'error', '-n', '-ss', str(frame/15), '-i', str(video),
+                            '-frames:v', '1', str(path)], check=True, timeout=60)
+            if not path.is_file():
+                raise ValueError('missing visual review sample')
     export_vtt(run, timing, output.parent / 'narration.vtt')
     dump(output, {'mechanical': 'passed', 'presentation': presentation,
                   'decision_count': len(decisions), 'explanation': 'pending',
@@ -429,4 +494,4 @@ def verify(run, timing, video, output):
 
 
 if __name__ == '__main__':
-    verify(*(Path(arg) for arg in sys.argv[1:]))
+    verify(*(Path(arg) for arg in sys.argv[1:5]), visual_samples=sys.argv[5:] == ['--visual-samples'])

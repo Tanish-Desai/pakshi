@@ -1,6 +1,8 @@
 """Small opt-in Manim presentation helpers; not an explanation renderer."""
 import json
 import math
+import os
+import textwrap
 
 from manim import (
     AddTextLetterByLetter, Create, FadeIn, FadeOut, Line, Rectangle,
@@ -16,6 +18,13 @@ class TextPanel(VGroup):
     keeps the same group interface for annotations. Animate the group by fade;
     use .content when changing text colour, and .surface for border/fill styling.
     """
+    @classmethod
+    def label(cls, text, *, width, height=None, font_size=20, color='#F1F5F9',
+              padding=0.16, **style):
+        """Wrap plain text at its requested size, preserving explicit line breaks."""
+        content = wrapped_text(text, width - 2 * padding, font_size, color)
+        return cls(content, width=width, height=height, padding=padding, **style)
+
     def __init__(self, content, *, width=None, height=None, padding=0.16,
                  decorated=True, fill_color='#172536', border_color='#8296AD'):
         if not math.isfinite(padding) or padding < 0:
@@ -36,6 +45,21 @@ class TextPanel(VGroup):
             super().__init__(self.surface, content)
         else:
             super().__init__(content)
+
+
+def wrapped_text(text, width, font_size=20, color='#F1F5F9'):
+    if not text.strip() or not math.isfinite(width) or width <= 0:
+        raise ValueError('provide text and positive available width')
+    lines = text.split('\n')
+    limit = max(map(len, lines))
+    while limit:
+        body = '\n'.join(textwrap.fill(line, width=limit, break_on_hyphens=False)
+                         for line in lines)
+        item = Text(body, font='DejaVu Sans', font_size=font_size, color=color)
+        if item.width <= width + 1e-6:
+            return item
+        limit = min(limit - 1, int(limit * width / item.width))
+    raise ValueError('text requires a wider column')
 
 
 def table_frame(column_widths, row_heights, *, center=(0, 0, 0),
@@ -66,6 +90,87 @@ def table_frame(column_widths, row_heights, *, center=(0, 0, 0),
     return VGroup(*parts).move_to(center)
 
 
+class TableView(VGroup):
+    """One filled grid with measured row heights. Present as a single object."""
+    def __init__(self, rows, widths, *, font_size=18, padding=0.16):
+        if not rows or not widths or any(len(row) != len(widths) for row in rows):
+            raise ValueError('each row must match the columns')
+        cells = [[wrapped_text(str(value), w - 2 * padding, font_size,
+                               '#93C5FD' if i == 0 else '#F1F5F9')
+                  for value, w in zip(row, widths)] for i, row in enumerate(rows)]
+        heights = [max(item.height for item in row) + 2 * padding for row in cells]
+        grid = table_frame(widths, heights)
+        y = sum(heights) / 2
+        for row, height in zip(cells, heights):
+            x = -sum(widths) / 2
+            for item, width in zip(row, widths):
+                item.move_to([x + width/2, y - height/2, 0])
+                x += width
+            y -= height
+        super().__init__(grid, *(VGroup(*row) for row in cells))
+
+
+class ArrayView(VGroup):
+    """Fixed backgrounds and indices, with a separate layer for moving values."""
+    def __init__(self, values, *, width=0.95, gap=0.12, font_size=24):
+        if not values:
+            raise ValueError('empty array')
+        boxes, indices, labels = [], [], []
+        for i, value in enumerate(values):
+            x = (i - (len(values)-1)/2) * (width + gap)
+            box = Rectangle(width=width, height=0.9, stroke_width=1.5,
+                            stroke_color='#8296AD', fill_color='#172536', fill_opacity=1)
+            boxes.append(box.move_to([x, 0, 0]))
+            indices.append(Text(str(i), font_size=16, color='#94A3B8').move_to([x, .68, 0]))
+            label = Text(str(value), font_size=font_size)
+            if label.width > width - .12 or label.height > .78:
+                raise ValueError('increase array cell dimensions')
+            labels.append(label.move_to([x, 0, 0]).set_z_index(2))
+        super().__init__(VGroup(*boxes), VGroup(*indices), VGroup(*labels))
+        self.slots = labels
+
+    def center_at(self, index):
+        if not 0 <= index < len(self.slots):
+            raise IndexError('outside array (use a separate empty-region marker)')
+        return self[0][index].get_center()
+
+    def swap(self, presentation, a, b, *, seconds=.8):
+        left, right = self.center_at(a), self.center_at(b)
+        if a == b:
+            from manim import Indicate
+            presentation.action(Indicate(self.slots[a]), seconds=seconds)
+            return
+        presentation.action(self.slots[a].animate(path_arc=.55).move_to(right),
+                            self.slots[b].animate(path_arc=.55).move_to(left), seconds=seconds)
+        self.slots[a], self.slots[b] = self.slots[b], self.slots[a]
+
+    def highlight(self, presentation, index, *, fixed=False):
+        self.center_at(index)
+        stroke, fill = ('#34D399', '#064E3B') if fixed else ('#C084FC', '#3B1B54')
+        presentation.action(self[0][index].animate.set_stroke(stroke).set_fill(fill))
+
+    def pointer(self, name, index, *, color='#38BDF8'):
+        from manim import Arrow, DOWN
+        bottom = self.center_at(index) + DOWN * (self[0][index].height/2 + .08)
+        arrow = Arrow(bottom + DOWN * .48, bottom, buff=0, color=color)
+        return VGroup(arrow, Text(f'{name} = {index}', font_size=17, color=color)
+                      .next_to(arrow, DOWN, buff=.08))
+
+    def move_pointer(self, presentation, pointer, name, index, **style):
+        from manim import Transform
+        presentation.action(Transform(pointer, self.pointer(name, index, **style)))
+
+
+class DiagramNode(TextPanel):
+    def connect(self, other, **style):
+        from manim import Arrow
+        direction = other.get_center() - self.get_center()
+        if not any(direction):
+            raise ValueError('diagram nodes must have distinct centers')
+        return Arrow(self.get_boundary_point(direction), other.get_boundary_point(-direction),
+                     buff=.06, **style)
+
+
 class Presentation:
     def __init__(self, scene):
         self.scene = scene
@@ -73,6 +178,13 @@ class Presentation:
         self.reading = False
 
     def _log(self, event, **fields):
+        if os.environ.get('PAKSHI_PREFLIGHT') and event.endswith('_end'):
+            camera = self.scene.camera
+            if not hasattr(camera, 'frame'):
+                for name, item in self.visible.items():
+                    if (abs(item.get_x()) + item.width/2 > camera.frame_width/2 + 1e-5
+                            or abs(item.get_y()) + item.height/2 > camera.frame_height/2 + 1e-5):
+                        raise ValueError(f'{name} extends outside the camera frame at {self.scene.time:.2f}s')
         print('PAKSHI_PRESENT ' + json.dumps(
             {'event': event, 'time': round(self.scene.time, 6), **fields}), flush=True)
 

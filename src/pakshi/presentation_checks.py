@@ -140,3 +140,40 @@ if __name__ == '__main__':
         stream = json.loads(probe.stdout)['streams'][0]
         result['video_duration'] = check_duration(log, float(stream['duration']), float(Fraction(stream['r_frame_rate'])))
     print(json.dumps(result, indent=2))
+
+
+def check_runtime_calls(tree):
+    """Reject known mistakes on inferred helper instances without executing scene code."""
+    from pakshi.speech_timeline import SpeechTimeline
+    from pathlib import Path
+    # Parsing the helper avoids loading Manim in the unguarded workflow process.
+    source = Path(__file__).with_name('presentation.py').read_text()
+    methods = {cls.name: {fn.name for fn in cls.body if isinstance(fn, ast.FunctionDef)}
+               for cls in ast.parse(source).body if isinstance(cls, ast.ClassDef)}
+    methods['SpeechTimeline'] = set(dir(SpeechTimeline))
+    known = {}
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Assign) and isinstance(node.value, ast.Call):
+            call = node.value.func
+            for target in node.targets:
+                if isinstance(target, ast.Name) and isinstance(call, ast.Name):
+                    known[target.id] = call.id
+    errors = []
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Subscript) and isinstance(node.ctx, ast.Store):
+            base = node.value
+            while isinstance(base, ast.Subscript):
+                base = base.value
+            if isinstance(base, ast.Name) and known.get(base.id) == 'ArrayView':
+                errors.append(f'line {node.lineno}: use ArrayView.swap to preserve slot bookkeeping')
+        if not isinstance(node, ast.Call) or not isinstance(node.func, ast.Attribute):
+            continue
+        receiver = node.func.value
+        kind = known.get(receiver.id) if isinstance(receiver, ast.Name) else None
+        name = node.func.attr
+        if kind in ('Presentation', 'SpeechTimeline') and name not in methods[kind]:
+            errors.append(f'line {node.lineno}: {kind} has no {name} method')
+        if name == 'set_text':
+            errors.append(f'line {node.lineno}: replace set_text with Transform to a new Text')
+    if errors:
+        raise ValueError('\n'.join(errors[:12]))

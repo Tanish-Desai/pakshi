@@ -109,8 +109,8 @@ or private shell input, not committed files or command-line arguments. Array sha
 Up to five nonempty keys are accepted; duplicates are removed. For the current
 model, try each key before considering a Gemini model fallback. HTTP 401/403,
 404, 429 and 5xx can advance the key slot. Authentication-only exhaustion stops
-rather than downgrading models. Each model/key pair gets one call within the
-same turn deadline; there are no looping retries. A successful key slot is
+rather than downgrading models. All attempts share one turn deadline. New single-session runs
+use bounded recovery as described below. A successful key slot is
 preferred on the next turn. Keep pool order stable while resuming a conversation.
 
 Run files record only zero-based key slots, never key values. Keys are read fresh
@@ -137,11 +137,13 @@ and choosing these IDs does not disable billing on a paid project.
 
 Use repeated `--fallback-model MODEL` flags to replace the list, or
 `--no-fallbacks` to disable it. Flags apply only at start and only to Gemini.
-Each unique model/key pair is tried once, exhausting key slots before a model
-switch on HTTP 404/429/5xx, sharing the original turn's
-wall-clock deadline. No retry/sleep loop is added. Authentication errors try other keys on the same model; authentication-only
-exhaustion, malformed/truncated/safety-blocked responses, timeouts and connection
-failures stop normally. Exhausting the list pauses for review; it does not reset budgets.
+For new single-session runs, temporary server and connection errors use
+jittered backoff (about 5, 10, 20, then 30 seconds). A 429 cools down that key
+during the turn. Numeric Retry-After and Gemini RetryInfo hints are respected.
+After the key pool, a model with a temporary 5xx or connection failure gets at
+most one extra recovery attempt. Gemini can change models after 404/429/5xx.
+A connection error alone cannot trigger a downgrade. Authentication-only failures,
+a wall-clock timeout or invalid model response pause for investigation.
 After success, the working model is preferred on later turns.
 
 A cross-model switch replays visible conversation text without another model's
@@ -150,10 +152,30 @@ model ledger. Calls, statuses and the selected model are saved in attempt record
 and usage reports. Failed calls may have unreported usage; no zero-cost assumption
 is made. Old checkpoints with no saved fallback list keep fallback disabled.
 
+## Supervised model reviews
+
+New single-session CLI runs ask the author to critique each validated storyboard
+and code candidate in the same conversation. These extra calls count toward
+provider usage. Pass `--no-self-review` at start to skip them. You still review
+and approve the storyboard, Python and result. After code approval and render
+permission, a guarded Manim dry run must pass before export.
+
+For local visual feedback add `--vision-model qwen3.5:4b` at start. Use
+`ollama show qwen3.5:4b` to check that your installed model lists vision.
+This option requires the local Ollama server at `127.0.0.1:11434`. It works
+with any author provider. Pakshi sends one sampled image at a time to that
+server, independent of the author's URL and credentials. Visual review is off
+when the flag is omitted. It never downloads a model. On a revision, text
+findings can go back to the author, including a cloud author.
+
+The monitor prints the review file and advice at each gate. Check the report
+before deciding. See [supervised checks](docs/workflow.md#supervised-checks)
+for sampling limits and recovery.
+
 ## Start and review a video
 
 ```bash
-# Makes a real model request, then pauses for storyboard review.
+# Makes real author and review requests, then pauses for storyboard review.
 python pakshi.py workflow start runs/my_video \
   --source notes/extra/Quick_Sort.md --allow-render --monitor
 
@@ -164,7 +186,7 @@ python pakshi.py workflow usage runs/my_video
 
 New Codex runs use Sol High. `--single-session` is accepted but no longer needed.
 The sequence is source snapshot → storyboard → review → measured CUDA speech →
-scene code → review → render → verification → result review. Model output cannot
+scene code → review → dry run → render → verification → result review. Model output cannot
 approve itself. Review decisions must bind the exact hashes shown at each pause;
 see [decision examples and recovery](docs/workflow.md#stages-and-review-decisions).
 Rendering permission does not bypass code review. Inspect generated Python;

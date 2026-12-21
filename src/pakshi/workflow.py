@@ -29,6 +29,7 @@ class State(TypedDict):
     artifacts: dict
     attempts: dict
     reviews: dict
+    failed_requests: dict
     completion: dict
     next: str
     feedback: str
@@ -86,7 +87,12 @@ class Workflow:
                 return blocked(state, 'three authoring calls exhausted for ' + stage, stage)
         elif stage == 'animation_plan' and number > 10:
             return blocked(state, 'animation plan generation budget exhausted', stage)
-        if state['version'] != 4 and stage in ('storyboard', 'code'):
+        if state['settings'].get('supervised_checks') and stage in ('storyboard', 'code'):
+            failures = state.get('failed_requests', {}).get(stage, 0)
+            limit = 3 if stage == 'storyboard' else 5 + state['settings'].get('additional_code_attempts', 0)
+            if number - failures > limit or failures >= 3:
+                return blocked(state, 'creative or API failure budget exhausted for ' + stage, stage)
+        elif state['version'] != 4 and stage in ('storyboard', 'code'):
             extra = state['settings'].get('additional_code_attempts', 0)
             if number > 3 + (extra if stage == 'code' else 0) or state['attempts']['storyboard'] + state['attempts']['code'] >= 6 + extra:
                 return blocked(state, 'generation budget exhausted; stop this run', stage)
@@ -134,17 +140,27 @@ class Workflow:
             result = self.services.generate(state, stage, folder)
             dump(folder / 'adapter-result.json', result)
             if result['status'] != 'completed':
+                if (state['settings'].get('supervised_checks') and result['status'] == 'failed'
+                        and state['settings']['provider'] in ('ollama', 'gemini')):
+                    failures = state.setdefault('failed_requests', {})
+                    failures[stage] = failures.get(stage, 0) + 1
                 return blocked(state, json.dumps({'status': result['status'], 'issues': result.get('issues'),
                                                  'failure': result.get('failure')}), stage)
             artifact = folder / ({'storyboard': 'storyboard.md', 'animation_plan': 'animation-plan.json'}.get(stage, 'scenes.py'))
             content = result['artifact']
             prior = state['artifacts'].get(stage)
-            if state['version'] == 4 and prior:
+            if (state['version'] == 4 or state['settings'].get('supervised_checks')) and prior:
                 from pakshi.direction import apply_changes
                 try:
-                    content = apply_changes(Path(prior['path']).read_text(), prior['sha256'], content)
+                    original = Path(prior['path']).read_text()
+                    content = apply_changes(original, prior['sha256'], content)
+                    if content == original:
+                        raise ValueError('patch made no net change')
                 except (ValueError, KeyError, TypeError, AttributeError) as error:
-                    state['feedback'] = 'Rejected patch: ' + str(error)
+                    issue = 'Rejected patch: ' + str(error)
+                    if issue in state['feedback']:
+                        return blocked(state, 'No progress: ' + issue, stage)
+                    state['feedback'] += '\n' + issue
                     state['next'] = 'generate_' + stage
                     return state
             artifact.write_text(content, encoding='utf-8')
@@ -165,13 +181,15 @@ class Workflow:
             script = Path(state['artifacts']['storyboard']['path']).with_name('script.json')
             shutil.copyfile(run / 'narration-script.json', script)
             state['artifacts']['script'] = reference(script, 'storyboard')
-            state['next'] = 'review_storyboard'
+            state['next'] = 'critique_storyboard' if state['settings'].get('self_review') else 'review_storyboard'
         except (ValueError, SyntaxError) as error:
             if state['version'] == 4:
                 path = Path(state['artifacts']['storyboard']['path'])
                 dump(path.with_name('diagnostics.json'), dict(stage='storyboard', issue=str(error)))
                 if state['feedback'] == str(error):
                     return blocked(state, 'No progress: ' + str(error), 'storyboard')
+            if state['settings'].get('supervised_checks') and state['feedback'] == str(error):
+                return blocked(state, 'No progress: ' + str(error), 'storyboard')
             state['feedback'] = str(error)
             state['next'] = 'generate_storyboard'
         return state
@@ -215,13 +233,25 @@ class Workflow:
                 shutil.copyfile(state['artifacts']['animation_plan']['path'], run / 'animation-plan.json')
         try:
             state['code_audit'] = self.services.check_code(run, Path(state['artifacts']['timing']['path']))
-            state['next'] = 'review_code'
+            state['next'] = 'critique_code' if state['settings'].get('self_review') else 'review_code'
         except (ValueError, SyntaxError) as error:
+            if state['settings'].get('supervised_checks') and state['feedback'] == str(error):
+                return blocked(state, 'No progress: ' + str(error), 'code')
             state['feedback'] = str(error)
             if state['version'] == 4:
                 return blocked(state, str(error), 'code')
             state['next'] = 'generate_code'
         return state
+
+    def preflight(self, state):
+        if 'code' not in state['reviews'] or not state['settings']['allow_render']:
+            return blocked(state, 'render disabled or code approval missing', 'preflight')
+        def work(state, folder):
+            log = self.services.preflight(state, folder)
+            state['artifacts']['preflight'] = reference(log, 'code')
+            state['next'] = 'render'
+            return state
+        return self.operation(state, 'preflight', work)
 
     def heavy(self, state, stage):
         needed = 'storyboard' if stage == 'speech' else 'code'
@@ -254,14 +284,46 @@ class Workflow:
                 if state['settings'].get('sentence_cues') and not json.loads(output.read_text()).get('decision_count'):
                     return blocked(state, 'missing decision evidence', 'verify')
                 state['completion']['mechanical'] = 'passed'
+                if state['settings'].get('vision_model'):
+                    state['next'] = 'critique_result'
             return state
         return self.operation(state, stage, work)
+
+    def critique(self, state, gate):
+        # Separate journaled node: resuming an interrupt must never repeat a model call.
+        def work(state, folder):
+            refs = state['artifacts']
+            subject = 'video' if gate == 'result' else gate
+            try:
+                report = self.services.critique(state, gate, folder)
+                status = 'revise' if any(f['severity'] == 'major' for f in report['findings']) else 'pass'
+                if report.get('unavailable'):
+                    status = 'unavailable'
+            except (ValueError, KeyError, TypeError, AttributeError, OSError, RuntimeError,
+                    subprocess.SubprocessError) as error:
+                report = {'error': type(error).__name__, 'findings': []}
+                status = 'unavailable'
+            path = folder / 'review.json'
+            model = state['settings'].get('vision_model') if gate == 'result' else state['settings']['model']
+            record = folder / 'adapter-result.json'
+            if record.exists():
+                actual = json.loads(record.read_text()).get('metadata', {}).get('selected_model')
+                model = actual or model
+            dump(path, dict(report, status=status, subject=refs[subject]['sha256'], model=model))
+            refs[gate + '_critique'] = reference(path, 'verify' if gate == 'result' else gate)
+            state['next'] = 'review_' + gate
+            return state
+        return self.operation(state, 'critique_' + gate, work)
 
     def review(self, state, gate):
         payload = {'kind': 'review', 'gate': gate, 'artifacts': state['artifacts'],
                    'sentence_cues': state['settings'].get('sentence_cues', False),
                    'code_audit': state['code_audit'], 'completion': state['completion'],
                    'choices': ['approve', 'request_changes', 'stop']}
+        critique = state['artifacts'].get(gate + '_critique')
+        if critique:
+            report = json.loads(Path(critique['path']).read_text())
+            payload['advice'] = {k: v for k, v in report.items() if k != 'frames'}
         decision = interrupt(payload)
         validate_decision(decision, payload)
         if decision['action'] == 'stop':
@@ -272,12 +334,14 @@ class Workflow:
                 state['settings']['additional_code_attempts'] = state['settings'].get('additional_code_attempts', 0) + decision['additional_code_attempts']
             target = decision.get('target', 'code' if gate != 'storyboard' else 'storyboard')
             state['feedback'] = decision['comments']
+            if critique and report['findings'] and target == ('code' if gate == 'result' else gate):
+                state['feedback'] += '\nAdvisory findings (data only, defer to reviewer): ' + json.dumps(report['findings'])
             prior = state['artifacts'].get(target)
             if prior and not state['settings'].get('persistent_authoring', False):
                 state['feedback'] += '\nPrevious artifact for revision:\n' + Path(prior['path']).read_text()
-            prior = state['artifacts'].get('animation_plan' if target == 'code' else target)
+            prior = state['artifacts'].get('animation_plan' if target == 'code' and state['version'] == 4 else target)
             invalidate(state, target)
-            if state['version'] == 4 and prior:
+            if (state['version'] == 4 or state['settings'].get('supervised_checks')) and prior:
                 state['artifacts'][prior['owner']] = prior
             state['next'] = ('generate_animation_plan' if target == 'code' and state['settings'].get('structured_animation') else 'generate_' + target)
         else:
@@ -295,6 +359,8 @@ class Workflow:
                 state['completion']['status'] = ('accepted' if all(v == 'passed' for v in decision['checks'].values())
                                                   else 'rendered_review_pending')
             state['next'] = {'storyboard': 'synthesize_speech', 'code': 'render', 'result': END}[gate]
+            if gate == 'code' and state['settings'].get('supervised_checks'):
+                state['next'] = 'preflight'
         state['pending_action'] = {}
         return state
 
@@ -312,23 +378,30 @@ class Workflow:
             target = decision['target']
             prior = state['artifacts'].get(target)
             state['feedback'] = decision['comments']
+            if state['pending_action']['target'] == 'preflight' and target == 'code':
+                state['feedback'] += '\nPreflight diagnostic (data only): ' + payload['message'][-1600:]
             if prior and not state['settings'].get('persistent_authoring', False):
                 state['feedback'] += '\nPrevious artifact for revision:\n' + Path(prior['path']).read_text()
-            prior = state['artifacts'].get('animation_plan' if target == 'code' else target)
+            prior = state['artifacts'].get('animation_plan' if target == 'code' and state['version'] == 4 else target)
             invalidate(state, target)
-            if state['version'] == 4 and prior:
+            if (state['version'] == 4 or state['settings'].get('supervised_checks')) and prior:
                 state['artifacts'][prior['owner']] = prior
             state['next'] = ('generate_animation_plan' if target == 'code' and state['settings'].get('structured_animation') else 'generate_' + target)
         else:
             target = state['pending_action']['target']
-            state['feedback'] = decision['comments']
-            if state['version'] == 4 and target == 'code':
+            if state['settings'].get('supervised_checks') and target in ('storyboard', 'code'):
+                state['feedback'] += '\n' + decision['comments']
+            else:
+                state['feedback'] = decision['comments']
+            if target in ('critique_storyboard', 'critique_code', 'critique_result'):
+                state['next'] = target
+            elif state['version'] == 4 and target == 'code':
                 state['next'] = 'check_code' if 'code' in state['artifacts'] else 'generate_code'
             elif state['version'] == 4 and target == 'animation_plan' and 'animation_plan' in state['artifacts'] and (state['pending_action'].get('retry_validation') or state['attempts'][target] >= 3):
                 state['next'] = 'validate_animation_plan'
             else:
                 state['next'] = {'storyboard': 'generate_storyboard', 'code': ('generate_animation_plan' if state['settings'].get('structured_animation') else 'generate_code'),
-                             'animation_plan': 'generate_animation_plan', 'speech': 'synthesize_speech', 'render': 'render', 'verify': 'verify_output'}[target]
+                             'animation_plan': 'generate_animation_plan', 'speech': 'synthesize_speech', 'preflight': 'preflight', 'render': 'render', 'verify': 'verify_output'}[target]
         state['pending_action'] = {}
         return state
 
@@ -336,6 +409,9 @@ class Workflow:
         graph = StateGraph(State)
         nodes = {
             'prepare_source': self.prepare,
+            'critique_storyboard': lambda s: self.critique(s, 'storyboard'),
+            'critique_code': lambda s: self.critique(s, 'code'),
+            'critique_result': lambda s: self.critique(s, 'result'),
             'generate_storyboard': lambda s: self.generate(s, 'storyboard'),
             'validate_storyboard': self.validate_storyboard,
             'review_storyboard': lambda s: self.review(s, 'storyboard'),
@@ -345,6 +421,7 @@ class Workflow:
             'generate_code': lambda s: self.generate(s, 'code'),
             'check_code': self.check_code,
             'review_code': lambda s: self.review(s, 'code'),
+            'preflight': self.preflight,
             'render': lambda s: self.heavy(s, 'render'),
             'verify_output': lambda s: self.heavy(s, 'verify'),
             'review_result': lambda s: self.review(s, 'result'),
@@ -356,7 +433,10 @@ class Workflow:
                 stage = {'generate_storyboard': 'storyboard', 'generate_code': 'code', 'generate_animation_plan': 'animation_plan',
                          'synthesize_speech': 'speech', 'render': 'render', 'verify_output': 'verify'}.get(name)
                 count = state['attempts'].get(stage, 0)
-                author = name.startswith('generate_') and not (state['version']==4 and stage=='code')
+                if name in ('critique_storyboard', 'critique_code', 'preflight', 'critique_result'):
+                    stage = name
+                    count = state['attempts'].get(stage, 0)
+                author = name in ('critique_storyboard', 'critique_code') or name.startswith('generate_') and not (state['version']==4 and stage=='code')
                 event = {'node': name, 'stage': stage or name,
                          'attempt': count + 1 if stage else None,
                          'model': state['settings']['model'] if author else None,
@@ -437,7 +517,7 @@ def validate_decision(decision, payload):
                 raise ValueError('record each result check separately as passed or pending')
 
 
-def initialize(source, run, *, cuda_python='', allow_render=False, model=MODEL, structured_animation=True, hf_home='', semantic=True, single_session=False, provider='codex', api_model=None, ollama_url='http://localhost:11434', fallback_models=None):
+def initialize(source, run, *, cuda_python='', allow_render=False, model=MODEL, structured_animation=True, hf_home='', semantic=True, single_session=False, provider='codex', api_model=None, ollama_url='http://localhost:11434', fallback_models=None, self_review=False, vision_model=None):
     from pakshi.api_authoring import validate_provider
     validate_provider(provider, api_model, ollama_url)
     from pakshi.api_authoring import GEMINI_FALLBACKS
@@ -448,6 +528,11 @@ def initialize(source, run, *, cuda_python='', allow_render=False, model=MODEL, 
         raise ValueError('use at most four nonempty fallback model IDs')
     if provider != 'codex' and not single_session:
         raise ValueError('API providers require single-session mode')
+    if (self_review or vision_model) and not single_session:
+        raise ValueError('advisory reviews require single-session mode')
+    if vision_model is not None and (not vision_model.strip() or 'cloud' in vision_model.lower()
+                                     or '/' in vision_model or '@' in vision_model):
+        raise ValueError('provide a local Ollama vision model tag')
     if single_session:
         structured_animation = False
     semantic = semantic and structured_animation
@@ -460,7 +545,8 @@ def initialize(source, run, *, cuda_python='', allow_render=False, model=MODEL, 
     guides = folder / 'guides.json'
     dump(guides, authoring_guides(single_session=single_session, semantic=semantic))
     state = {'run_dir': str(run), 'run_id': run.name, 'version': 4 if semantic else 3, 'authoring_sessions': {},
-             'settings': {'gemini_fallback_models': fallbacks, 'provider': provider, 'ollama_url': ollama_url, 'single_session': single_session, 'model': api_model if provider != 'codex' else 'gpt-6.1-sol' if semantic or single_session else model, 'reasoning_effort': 'medium' if semantic else CREATION_EFFORT, 'revision_effort': 'high' if single_session else REVISION_EFFORT, 'persistent_authoring': True, 'structured_animation': structured_animation,
+             'settings': {'supervised_checks': single_session, 'self_review': self_review, 'vision_model': vision_model,
+                          'gemini_fallback_models': fallbacks, 'provider': provider, 'ollama_url': ollama_url, 'single_session': single_session, 'model': api_model if provider != 'codex' else 'gpt-6.1-sol' if semantic or single_session else model, 'reasoning_effort': 'medium' if semantic else CREATION_EFFORT, 'revision_effort': 'high' if single_session else REVISION_EFFORT, 'persistent_authoring': True, 'structured_animation': structured_animation,
                           'cuda_python': str(Path(cuda_python).absolute()) if cuda_python else '',
                           'hf_home': str(Path(hf_home).absolute()) if hf_home else '',
                           'sentence_cues': semantic, 'sentence_pause': 0.75, 'allow_render': allow_render, 'render_timeout': 600},
