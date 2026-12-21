@@ -26,7 +26,7 @@ def check():
             'not_checked': ['model authentication/connectivity', 'GPU speech', 'rendering']}
 
 
-def doctor():
+def doctor(provider='codex'):
     from pakshi.speech_environment import resolve
     ROOT = Path(__file__).resolve().parents[2]
     checks = {}
@@ -36,7 +36,10 @@ def doctor():
         except ModuleNotFoundError:
             checks[name] = False
     checks.update({name: shutil.which(name) is not None
-                   for name in ('codex', 'ffmpeg', 'ffprobe', 'systemctl')})
+                   for name in (('codex',) if provider == 'codex' else ()) + ('ffmpeg', 'ffprobe', 'systemctl')})
+    if provider == 'gemini':
+        import os
+        checks['GEMINI_API_KEY_configured'] = bool(os.environ.get('GEMINI_API_KEY'))
     try:
         resolve({})
         checks['configured_speech_paths_and_cache'] = True

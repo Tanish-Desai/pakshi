@@ -207,8 +207,16 @@ class Services:
             registry.parent.mkdir(exist_ok=True)
             dump(registry, {'thread_id': previous['thread_id'] if previous else None,
                             'working_directory': directory, 'context_hashes': {}, 'usage_baseline': None,
-                            'last_attempt': str(attempt)})
-        result = generate(request, attempt / 'adapter')
+                            'last_attempt': str(attempt), 'history_sha256': previous.get('history_sha256') if previous else None})
+        provider = state['settings'].get('provider', 'codex')
+        if provider == 'codex':
+            result = generate(request, attempt / 'adapter')
+        else:
+            from pakshi.api_authoring import generate_api
+            result = generate_api(request, attempt / 'adapter', provider=provider,
+                                  base=state['settings']['ollama_url'],
+                                  history_dir=Path(state['run_dir'])/'workflow'/'conversations',
+                                  expected_hash=previous.get('history_sha256') if previous else None)
         if persistent:
             if result['status'] == 'completed':
                 # The session already contains its own output; do not send it
@@ -220,6 +228,7 @@ class Services:
                 'working_directory': metadata.get('working_directory'),
                 'context_hashes': {**(previous.get('context_hashes', {}) if previous else {}), **hashes} if result['status'] != 'failed' else {},
                 'usage_baseline': metadata.get('session_cumulative_usage') if result['status'] != 'failed' else None,
+                'history_sha256': metadata.get('history_sha256'),
                 'last_attempt': str(attempt), 'stage': stage,
             }
             dump(attempt / 'authoring-session.json', sessions[session_key])

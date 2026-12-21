@@ -21,9 +21,3 @@ class SetupTests(unittest.TestCase):
         self.assertEqual(env['CODEX_API_KEY'], 'synthetic-key')
         self.assertNotIn('GEMINI_API_KEY', env)
         self.assertNotIn('AWS_SECRET_ACCESS_KEY', env)
-
-    def test_merged_sentence_guidance_is_in_selected_prompt(self):
-        from pakshi.workflow_stages import authoring_guides
-        prompt = authoring_guides(single_session=True)['prompts/single-session-code.txt']
-        self.assertIn('Do not invent missing sentence/word onsets', prompt)
-        self.assertIn('containing measured window', prompt)

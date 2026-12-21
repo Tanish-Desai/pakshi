@@ -3,7 +3,7 @@
 Pakshi turns Markdown study notes into narrated Manim videos. One persistent
 authoring conversation plans the explanation, writes Python and handles repairs.
 You review the storyboard and executable code before the workflow advances.
-Speech and rendering run locally with resource limits; generation uses Codex.
+Speech and rendering run locally with resource limits; generation supports Codex, Ollama and Gemini.
 
 The v1 path is an **assisted local workflow**. Single-session authoring is the
 default for new CLI runs. The older semantic multi-session path is experimental
@@ -63,7 +63,36 @@ commands, committed files, prompts or review JSON. Pakshi forwards that variable
 only to Codex authoring, not rendering or speech, and never records its value.
 API usage has separate billing from a subscription login.
 
-Ollama/Gemini integration is being scoped; they are not supported commands yet.
+Ollama and Gemini use direct HTTP APIs and require an explicit model name:
+
+```bash
+# Use a model already installed in your Ollama server; no automatic pull.
+python pakshi.py workflow start runs/local_video --source notes/extra/Quick_Sort.md \
+  --provider ollama --model YOUR_INSTALLED_MODEL --allow-render --monitor
+
+# Set GEMINI_API_KEY privately in your shell, then select your accessible model.
+python pakshi.py workflow start runs/gemini_video --source notes/extra/LSTM.md \
+  --provider gemini --model YOUR_GEMINI_MODEL --allow-render --monitor
+
+python pakshi.py doctor --provider gemini
+```
+
+Ollama defaults to `http://localhost:11434`; `--ollama-url` selects another server.
+Gemini reads `GEMINI_API_KEY` only at authoring time. Keys are never saved in run
+settings. Both APIs use model-default reasoning settings (Codex's High policy is
+not translated into a different provider's parameters). These integrations require
+single-session mode; semantic mode remains Codex-only.
+
+API conversation history lives in `RUN/workflow/conversations/`, with retained
+attempt payloads/responses and history hashes. Keep run files private. Each turn
+sends prior history; local storage does not imply caching or reduced token use.
+On resume, omit provider/model/server flags: the saved settings are reused.
+Provider/auth/network/timeout errors pause without automatic retries or provider
+fallback. Model quality and context limits vary; an API integration does not
+establish that its renders match the Codex trials.
+
+Tests cover fixture HTTP and synthetic provider responses; no paid API or local
+model inference has been run to certify a particular Gemini/Ollama model.
 
 ## Start and review a video
 

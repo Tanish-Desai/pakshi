@@ -15,7 +15,8 @@ def main() -> None:
     parser.add_argument("--version", action="version", version=tomllib.loads((Path(__file__).resolve().parents[2] / "pyproject.toml").read_text())["project"]["version"])
     commands = parser.add_subparsers(dest="command")
     commands.add_parser("smoke-test", help="Run an offline checkout smoke check (zero model tokens)")
-    commands.add_parser("doctor", help="Check installed tools and speech configuration without inference")
+    doctor_parser = commands.add_parser("doctor", help="Check installed tools and speech configuration without inference")
+    doctor_parser.add_argument("--provider", choices=("codex", "ollama", "gemini"), default="codex")
     prepare = commands.add_parser("prepare", help="Copy a chapter into a new run folder")
     prepare.add_argument("source", type=Path)
     prepare.add_argument("run_dir", type=Path)
@@ -54,13 +55,16 @@ def main() -> None:
                        help="Use one authoring conversation (default for new runs)")
     modes.add_argument("--semantic", dest="single_session", action="store_false",
                        help="Use the experimental multi-session semantic workflow (start only)")
+    workflow.add_argument("--provider", choices=("codex", "ollama", "gemini"), default=None)
+    workflow.add_argument("--model", help="Required explicit model for Ollama/Gemini")
+    workflow.add_argument("--ollama-url", default=None, help="Ollama server URL (default http://localhost:11434)")
     workflow.add_argument("--decision", type=Path, help="JSON review/retry decision for resume")
     args = parser.parse_args()
     try:
         if args.command in ("smoke-test", "doctor"):
             import json
             from pakshi.smoke import check, doctor
-            result = check() if args.command == "smoke-test" else doctor()
+            result = check() if args.command == "smoke-test" else doctor(args.provider)
             print(json.dumps(result, indent=2))
             if result['status'] != 'passed':
                 raise SystemExit(1)
@@ -74,7 +78,11 @@ def main() -> None:
             if args.action == "start":
                 if args.source is None:
                     raise ValueError("workflow start requires --source")
-                initialize(args.source, args.run_dir, cuda_python=args.cuda_python, hf_home=args.hf_home, allow_render=args.allow_render, single_session=args.single_session is not False)
+                if args.model and (args.provider or "codex") == "codex":
+                    raise ValueError("--model currently applies to Ollama/Gemini; Codex retains its selected policy")
+                initialize(args.source, args.run_dir, cuda_python=args.cuda_python, hf_home=args.hf_home, allow_render=args.allow_render, single_session=args.single_session is not False, provider=args.provider or "codex", api_model=args.model, ollama_url=args.ollama_url or "http://localhost:11434")
+            elif args.provider or args.model or args.ollama_url:
+                raise ValueError("provider, model and server are start-only; resume retains saved settings")
             elif args.single_session is not None:
                 raise ValueError("workflow mode applies only to start; resume retains the saved mode")
             elif args.source or args.cuda_python or args.hf_home or args.allow_render:

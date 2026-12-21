@@ -416,3 +416,36 @@ clip with sound. At a result gate with `sentence_cues` set, include
 existing checks. Pending leaves the run unaccepted. For a defect request a
 revision with the time, expected evidence and observation. Use storyboard for
 reasoning or speech and code for direction. Stop on incorrect Python execution.
+
+## Direct API providers
+
+New single-session runs accept `--provider ollama|gemini --model MODEL`.
+Both require an explicit nonempty model. Ollama uses `/api/chat`, structured JSON,
+non-streaming responses and `keep_alive: 0`; no pull/install requests are made.
+`--ollama-url` defaults to `http://localhost:11434`. An existing external server's
+model memory is managed by that server, not Pakshi's speech/render cgroups.
+Gemini uses the fixed HTTPS generateContent endpoint, `GEMINI_API_KEY` in a header,
+and JSON-schema output. No tools are offered or executed. Unexpected tool calls,
+truncated/blocked/malformed responses and HTTP failures pause without retries.
+
+The single author registry retains a UUID and digest of its per-run transcript
+in `workflow/conversations/`. Gemini model content parts/signatures are preserved
+for replay. Each turn sends local history plus changed context; a missing or
+modified transcript blocks rather than starting a replacement conversation.
+The existing attempt journal and approvals still apply, including uncertain-turn
+recovery. Completed turns append to history atomically; failed HTTP attempts do
+not append a guessed assistant response. Cancelling/timing out an HTTP client
+does not guarantee remote inference stopped or that no provider usage occurred.
+
+API usage is reported per request rather than subtracting Codex-style cumulative
+counters. Unreported fields remain unknown; provider is included in usage rows.
+API reasoning effort is model-default, not Codex High. API keys are passed only
+to the HTTP child and never serialized in retained headers or payload metadata.
+Redirects are refused. Errors omit server bodies that might echo credentials.
+Run payloads/transcripts still contain private source and model output.
+
+References: [Ollama chat](https://docs.ollama.com/api/chat),
+[Gemini generation](https://ai.google.dev/api/generate-content),
+[structured output](https://ai.google.dev/gemini-api/docs/structured-output).
+Implementation checks use fixture HTTP and synthetic responses, not live-model
+quality or billing checks. The zero-token smoke test remains offline.

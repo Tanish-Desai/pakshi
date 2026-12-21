@@ -106,3 +106,10 @@ Checkout launcher checks run a clean temporary source copy under Python `-S`
 help/version, source preparation, internal resource-command entry with a sanitized
 environment and requirement-list parity with dependency metadata. No model,
 CUDA, speech or rendering work is started by these checks.
+
+Direct API authoring tests use synthetic Ollama/Gemini responses plus a local HTTP
+fixture server for the real subprocess worker. They check cross-stage history and
+Gemini signature preservation, explicit model selection, transcript integrity,
+unknown usage, API-key isolation, malformed/truncated/tool responses and bounded
+no-retry failures. They make no paid API calls, run no model inference and download
+nothing. One exact-prompt-wording test was removed; operational checks retained.

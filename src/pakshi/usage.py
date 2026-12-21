@@ -45,7 +45,7 @@ def report(run):
         usage = {key: raw.get(key) if type(raw.get(key)) is int and raw[key] >= 0 else None for key in FIELDS}
         total, cached = usage['input_tokens'], usage['cached_input_tokens']
         usage['uncached_input_tokens'] = total - cached if total is not None and cached is not None and cached <= total else None
-        rows.append({'attempt': folder.name, 'stage': stage, 'node': 'generate_' + stage, 'purpose': request.get('stage'),
+        rows.append({'provider': metadata.get('provider', 'codex'), 'attempt': folder.name, 'stage': stage, 'node': 'generate_' + stage, 'purpose': request.get('stage'),
                      'model': metadata.get('requested_model', request.get('model')),
                      'effort': metadata.get('reasoning_effort', request.get('reasoning_effort')),
                      'session_id': metadata.get('thread_id', request.get('session_id')),
@@ -66,7 +66,7 @@ def report(run):
                       'Reasoning output is reported separately; do not add it to output without provider semantics.',
                       'Unknown fields/attempts remain unknown, not zero usage.',
                       'Resumed turns use cumulative-counter deltas; unavailable baselines remain unknown.',
-                      'This is CLI-reported usage, not subscription quota or a monetary bill.']}
+                      'This is provider-reported token usage, not subscription quota or a monetary bill.']}
 
 
 def save_report(run):
