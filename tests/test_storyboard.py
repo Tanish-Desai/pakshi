@@ -33,6 +33,19 @@ class StoryboardTests(unittest.TestCase):
         self.path.write_text(self.text)
         (self.run / 'scenes.py').write_text('class MainScene: pass\n')
 
+    def test_hash_markdown_format_and_mismatch_diagnostics(self):
+        sha = self.meta['sha256']
+        self.path.write_text(self.text.replace(sha, '`' + sha + '`'))
+        self.assertEqual(check_storyboard(self.run)['source_sha256'], sha)
+        for value in ('`' + sha, sha + '`', '0' * 64):
+            self.path.write_text(self.text.replace(sha, value))
+            with self.assertRaises(ValueError) as error:
+                check_storyboard(self.run)
+            self.assertIn(sha, str(error.exception))
+        self.path.write_text(self.text + '\n- **Source SHA-256:** ' + sha + '\n')
+        with self.assertRaisesRegex(ValueError, 'exactly one'):
+            check_storyboard(self.run)
+
     def test_valid_and_cli(self):
         self.assertEqual(check_run_plan(self.run), 'storyboard')
         self.assertEqual(check_storyboard(self.run)['estimated_total_seconds'], 10)

@@ -9,6 +9,63 @@ from manim import (
 from manim.animation.animation import prepare_animation
 
 
+class TextPanel(VGroup):
+    """A padded surface around existing content; never shrinks or reflows it.
+
+    Explicit dimensions give related/replaced panels stable geometry. Plain mode
+    keeps the same group interface for annotations. Animate the group by fade;
+    use .content when changing text colour, and .surface for border/fill styling.
+    """
+    def __init__(self, content, *, width=None, height=None, padding=0.16,
+                 decorated=True, fill_color='#172536', border_color='#8296AD'):
+        if not math.isfinite(padding) or padding < 0:
+            raise ValueError('padding must be finite and nonnegative')
+        w = content.width + 2 * padding if width is None else width
+        h = content.height + 2 * padding if height is None else height
+        if any(not math.isfinite(v) or v <= 0 for v in (w, h)):
+            raise ValueError('panel dimensions must be finite and positive')
+        if decorated and (content.width > w - 2 * padding + 1e-6
+                          or content.height > h - 2 * padding + 1e-6):
+            raise ValueError('panel content needs wrapping or a larger panel; do not shrink text')
+        self.content = content
+        self.surface = None
+        if decorated:
+            self.surface = Rectangle(width=w, height=h, stroke_width=1.3,
+                                     stroke_color=border_color, fill_color=fill_color,
+                                     fill_opacity=1).move_to(content.get_center())
+            super().__init__(self.surface, content)
+        else:
+            super().__init__(content)
+
+
+def table_frame(column_widths, row_heights, *, center=(0, 0, 0),
+                fill_color='#172536', header_fill='#263E56', border_color='#8296AD'):
+    """One coordinated table surface; first row is the header. Add text separately.
+
+    No text, timing or reading holds are created here. Row/column sizes must be
+    chosen for the content; this helper does not assign semantic containment.
+    """
+    widths, heights = list(column_widths), list(row_heights)
+    if not widths or not heights or any(not math.isfinite(v) or v <= 0
+                                       for v in widths + heights):
+        raise ValueError('table needs positive finite column widths and row heights')
+    w, h = sum(widths), sum(heights)
+    body = Rectangle(width=w, height=h, stroke_width=1.3, stroke_color=border_color,
+                     fill_color=fill_color, fill_opacity=1)
+    header = Rectangle(width=w, height=heights[0], stroke_width=0,
+                       fill_color=header_fill, fill_opacity=1).move_to([0, (h-heights[0])/2, 0])
+    parts = [body, header]
+    x = -w/2
+    for width in widths[:-1]:
+        x += width
+        parts.append(Line([x, -h/2, 0], [x, h/2, 0], color=border_color, stroke_width=1))
+    y = h/2
+    for height in heights[:-1]:
+        y -= height
+        parts.append(Line([-w/2, y, 0], [w/2, y, 0], color=border_color, stroke_width=1))
+    return VGroup(*parts).move_to(center)
+
+
 class Presentation:
     def __init__(self, scene):
         self.scene = scene
@@ -51,8 +108,21 @@ class Presentation:
         self._log('enter_end', id=entity_id)
         return item
 
+    def reveal(self, items):
+        if self.reading or not items or self.visible.keys() & items.keys():
+            raise ValueError('batch must contain hidden items outside a hold')
+        self._log('reveal_start', ids=list(items))
+        self.scene.play(*(FadeIn(item) for item in items.values()), run_time=self._duration(.5))
+        self.visible.update(items)
+        self._log('reveal_end', ids=list(items))
+
     def read_hold(self, seconds):
         duration = self._duration(seconds)
+        # Cairo truncates duration / frame_period. At 15 fps 8.2 seconds
+        # can divide to 122.999... and silently lose a frozen frame.
+        period = 1 / self.scene.camera.frame_rate
+        if int(duration / period) < round(duration / period):
+            duration = math.nextafter(duration, math.inf)
         # A stationary camera alone does not stop an updater moving an object.
         if any(m.get_updaters() for m in self.scene.get_mobject_family_members()):
             raise ValueError('remove active updaters before a static reading hold')
@@ -97,7 +167,7 @@ class Presentation:
             raise ValueError('entities still visible: ' + ', '.join(self.visible))
         self._log('finish')
 
-    def title_scene(self, title):
+    def title_scene(self, title, *, speech_timeline=None):
         """Fixed opening template: centered fade, gentle scale, hold, fade, pause.
 
         Only title wording is supplied by generation. Keep the timeline/layout
@@ -118,6 +188,11 @@ class Presentation:
         self.present(item, 'intro.title', seconds=0.8)
         self.action(item.animate.scale(1.04), seconds=0.8)
         self.read_hold(2)
+        if speech_timeline is not None:
+            # Caller began the title beat. Keep normal effects/hold, then extend
+            # only the completed composition to measured speech completion.
+            # The 0.6 s exit + 0.4 s pause occupy the fixed inter-beat gap.
+            speech_timeline.end()
         self.dismiss('intro.title', seconds=0.6)
         self.read_hold(0.4)
 

@@ -35,10 +35,11 @@ Keep captions/labels separate from spoken text. Include a narrated opening title
 Split beats when separate speech synchronization points are needed.
 Do not emit Estimated seconds or LLM-selected speech pauses. Narration supplies
 scene/beat start and completion boundaries, not animation run_time. Preserve the
-presentation heuristics: fade headings, labels, numbers, short formulas and
-other short text by default. Reserve typing for substantial passages (roughly
-a sentence or more) or explanatory body text in text-heavy differences,
-comparisons and summaries; headings and short labels in those scenes still fade.
+presentation heuristics: type section headings and explanatory text in text-heavy
+sections (including benefit statements and conclusions). Diagram labels, numbers,
+short formulas and mechanism annotations default to fade, including those inside
+a mostly textual section. Do not type labels sequentially in workflow diagrams.
+The fixed opening-title helper remains a separate exception.
 Do not type merely because an object contains text. Specify the choice per
 entity, with a reason for typing. Draw when construction explains an object;
 fade supporting entrances and all exits. Retain normal motion/typing durations. Wait on the completed composition if

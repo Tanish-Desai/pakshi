@@ -1,0 +1,4 @@
+{"intro":"Find 23 in sorted order","demo":[
+{"values":[3,7,11,15,19,23,27,31,35],"marks":{"4":"mid"},"caption":"19 is too small. Rule out indices 0 through 4."},
+{"values":[3,7,11,15,19,23,27,31,35],"marks":{"5":"low","6":"mid","8":"high"},"caption":"27 is too large. Only index 5 remains."},
+{"values":[3,7,11,15,19,23,27,31,35],"marks":{"5":"mid"},"caption":"Return index 5, where the value is 23."}]}

@@ -102,3 +102,10 @@ isolation remains S-009 in SUGGESTIONS.md.
 See `examples/workflow_setup/` for an explicitly hand-authored setup sample and
 its verification record. Version 2 planning has a source-reviewed RDS example;
 its new explanation choices still need a rendered playback trial.
+
+## Subtitle sidecars
+
+Every successful narrated export also writes a same-stem `.srt` next to the MP4,
+for example `media/attempt-001/MainScene.mp4` and `MainScene.srt`. Silent runs do
+not create subtitles. Existing videos can get a sidecar with `export-subtitles`;
+no rerender is needed. `.vtt` output remains supported for web players.

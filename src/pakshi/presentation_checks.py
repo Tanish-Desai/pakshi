@@ -29,6 +29,10 @@ def check_log(text):
                 if e['id'] != pending['id']:
                     raise ValueError('entrance ID mismatch')
                 visible.add(e['id'])
+            elif kind == 'reveal_end':
+                if e['ids'] != pending['ids']:
+                    raise ValueError('batch entrance mismatch')
+                visible.update(e['ids'])
             elif kind == 'exit_end':
                 if e['ids'] != pending['ids']:
                     raise ValueError('exit IDs mismatch')
@@ -39,7 +43,9 @@ def check_log(text):
             elif kind == 'read_end' and t - pending['time'] + 1e-5 < pending['minimum']:
                 raise ValueError('reading hold shorter than declared minimum')
             pending = None
-        elif kind in ('enter_start', 'exit_start', 'read_start', 'action_start', 'camera_start'):
+        elif kind in ('enter_start', 'reveal_start', 'exit_start', 'read_start', 'action_start', 'camera_start'):
+            if kind == 'reveal_start' and (not e['ids'] or visible.intersection(e['ids']) or len(set(e['ids'])) != len(e['ids'])):
+                raise ValueError('invalid batch entrance')
             if kind == 'enter_start' and (e['id'] in visible or not e['id'] or e['entrance'] not in {'draw', 'fade', 'type'}):
                 raise ValueError('invalid entrance')
             if kind == 'exit_start' and (e['exit'] != 'fade' or not e['ids'] or

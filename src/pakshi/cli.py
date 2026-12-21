@@ -1,7 +1,7 @@
 """Local source preparation and scene plan checks."""
 
 import argparse
-from importlib.metadata import version
+import tomllib
 from pathlib import Path
 
 from pakshi.plan import check_plan
@@ -12,8 +12,10 @@ from pakshi.render import render_run
 
 def main() -> None:
     parser = argparse.ArgumentParser(description="Pakshi: an assisted Markdown-to-Manim experiment.")
-    parser.add_argument("--version", action="version", version=version("pakshi"))
+    parser.add_argument("--version", action="version", version=tomllib.loads((Path(__file__).resolve().parents[2] / "pyproject.toml").read_text())["project"]["version"])
     commands = parser.add_subparsers(dest="command")
+    commands.add_parser("smoke-test", help="Run an offline checkout smoke check (zero model tokens)")
+    commands.add_parser("doctor", help="Check installed tools and speech configuration without inference")
     prepare = commands.add_parser("prepare", help="Copy a chapter into a new run folder")
     prepare.add_argument("source", type=Path)
     prepare.add_argument("run_dir", type=Path)
@@ -24,7 +26,7 @@ def main() -> None:
     narration = commands.add_parser("extract-narration", help="Extract a validated v3 script for TTS (no synthesis)")
     narration.add_argument("run_dir", type=Path)
     narration.add_argument("output", type=Path, help="New output JSON file; existing files are preserved")
-    subtitles = commands.add_parser("export-subtitles", help="Write external WebVTT subtitles from measured speech")
+    subtitles = commands.add_parser("export-subtitles", help="Write external SRT or WebVTT subtitles from measured speech (.srt/.vtt)")
     subtitles.add_argument("run_dir", type=Path)
     subtitles.add_argument("timing", type=Path)
     subtitles.add_argument("output", type=Path)
@@ -39,9 +41,49 @@ def main() -> None:
     render.add_argument("--speech-timing", type=Path, help="Measured timing.json for a narrated v3 run")
     render.add_argument("--code-reviewed", action="store_true", help="Confirm scenes.py was inspected before execution")
     render.add_argument("--timeout", type=int, default=300, help="Maximum seconds per render/export stage (default: 300)")
+    workflow = commands.add_parser("workflow", help="Start, inspect or resume the local checkpointed workflow")
+    workflow.add_argument("action", choices=("start", "status", "resume", "usage"))
+    workflow.add_argument("run_dir", type=Path)
+    workflow.add_argument("--monitor", action="store_true", help="Show live terminal progress for start/resume")
+    workflow.add_argument("--source", type=Path, help="Required for a new run")
+    workflow.add_argument("--cuda-python", default="", help="Absolute installed CUDA Python for speech")
+    workflow.add_argument("--hf-home", default="", help="Offline Hugging Face cache root for speech")
+    workflow.add_argument("--allow-render", action="store_true", help="Permit rendering after exact-code approval")
+    modes = workflow.add_mutually_exclusive_group()
+    modes.add_argument("--single-session", dest="single_session", action="store_true", default=None,
+                       help="Use one authoring conversation (default for new runs)")
+    modes.add_argument("--semantic", dest="single_session", action="store_false",
+                       help="Use the experimental multi-session semantic workflow (start only)")
+    workflow.add_argument("--decision", type=Path, help="JSON review/retry decision for resume")
     args = parser.parse_args()
     try:
-        if args.command == "prepare":
+        if args.command in ("smoke-test", "doctor"):
+            import json
+            from pakshi.smoke import check, doctor
+            result = check() if args.command == "smoke-test" else doctor()
+            print(json.dumps(result, indent=2))
+            if result['status'] != 'passed':
+                raise SystemExit(1)
+        elif args.command == "workflow":
+            import json
+            from pakshi.workflow import initialize, execute
+            if args.monitor and args.action not in ("start", "resume"):
+                raise ValueError("--monitor applies only to workflow start/resume")
+            if args.decision and args.action != "resume":
+                raise ValueError("--decision applies only to resume")
+            if args.action == "start":
+                if args.source is None:
+                    raise ValueError("workflow start requires --source")
+                initialize(args.source, args.run_dir, cuda_python=args.cuda_python, hf_home=args.hf_home, allow_render=args.allow_render, single_session=args.single_session is not False)
+            elif args.single_session is not None:
+                raise ValueError("workflow mode applies only to start; resume retains the saved mode")
+            elif args.source or args.cuda_python or args.hf_home or args.allow_render:
+                raise ValueError("source, CUDA interpreter and render permission are start-only settings")
+            decision = json.loads(args.decision.read_text()) if args.decision else None
+            result = execute(args.run_dir, args.action, decision, monitor=args.monitor)
+            if not args.monitor:
+                print(json.dumps(result, indent=2))
+        elif args.command == "prepare":
             metadata = prepare_source(args.source, args.run_dir)
             print(f"Prepared {metadata['line_count']} lines in {args.run_dir}")
         elif args.command == "check-plan":
@@ -61,8 +103,8 @@ def main() -> None:
                 output.write(json.dumps(script, indent=2, ensure_ascii=False) + "\n")
             print(f"Extracted script to {args.output}. No audio generated; source support still needs review.")
         elif args.command == "export-subtitles":
-            from pakshi.subtitles import export_vtt
-            print(export_vtt(args.run_dir, args.timing, args.output))
+            from pakshi.subtitles import export_subtitles
+            print(export_subtitles(args.run_dir, args.timing, args.output))
         elif args.command == "synthesize":
             if not args.script_reviewed:
                 raise ValueError("review storyboard narration against source, then pass --script-reviewed")

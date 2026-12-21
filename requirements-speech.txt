@@ -1,0 +1,3 @@
+# Separate CUDA speech environment; install CUDA-enabled PyTorch explicitly.
+kokoro==0.9.4
+transformers==4.51.3

@@ -86,7 +86,10 @@ class SpeechTests(unittest.TestCase):
                 self.assertIn('h264_nvenc',command)
             return subprocess.CompletedProcess(command,0)
         with patch('pakshi.render.subprocess.run',side_effect=fake):
-            self.assertTrue(render_run(self.run,code_reviewed=True,speech_timing=self.path).exists())
+            video = render_run(self.run,code_reviewed=True,speech_timing=self.path)
+            self.assertTrue(video.exists())
+            self.assertTrue(video.with_suffix('.srt').exists())
+            self.assertIn('00:00:01,500 --> 00:00:02,000', video.with_suffix('.srt').read_text())
         (self.run/'scenes.py').write_text('class MainScene: pass\n')
         with patch('pakshi.render.subprocess.run') as execute:
             with self.assertRaisesRegex(ValueError,'bind SPEECH_MANIFEST'):

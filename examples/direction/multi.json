@@ -1,0 +1,7 @@
+{
+  "intro":"Traditional Multi-AZ",
+  "demo":[
+    {"heading":"One Region","nodes":[{"id":"app","label":"Application"},{"id":"p","group":"AZ-A","label":"Primary"},{"id":"s","group":"AZ-B","label":"Standby"}],"links":{"app":"Reads and writes","p":"Synchronous replication"}},
+    {"heading":"One Region","nodes":[{"id":"app","label":"Application"},{"id":"p","group":"AZ-A","label":"Failed"},{"id":"s","group":"AZ-B","label":"New primary"}],"caption":"Same RDS endpoint. Connections may need to reconnect or retry."}
+  ]
+}

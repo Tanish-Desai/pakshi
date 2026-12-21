@@ -93,9 +93,13 @@ def summarize(text):
 def report_file(path):
     text = path.read_text(encoding='utf-8')
     metadata = load_source(path.parent)
-    expected = re.search(r'^- \*\*Source SHA-256:\*\* ([0-9a-f]{64})\s*$', text, re.M)
-    if not expected or expected[1] != metadata['sha256']:
-        raise ValueError('storyboard source hash does not match saved snapshot')
+    fields = re.findall(r'^- \*\*Source SHA-256:\*\*[ \t]*(.*)$', text, re.M)
+    value = re.fullmatch(r'(`?)([0-9a-f]{64})\1', fields[0].strip()) if len(fields) == 1 else None
+    if value is None:
+        raise ValueError('expected exactly one Source SHA-256 field containing 64 lowercase hex digits '
+                         '(plain or enclosed in matching backticks); expected value: ' + metadata['sha256'])
+    if value[2] != metadata['sha256']:
+        raise ValueError('storyboard source hash mismatch: expected ' + metadata['sha256'] + ', found ' + value[2])
     return {**summarize(text), 'source_sha256': metadata['sha256'],
             'storyboard_sha256': hashlib.sha256(path.read_bytes()).hexdigest()}
 

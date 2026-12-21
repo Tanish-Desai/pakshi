@@ -73,10 +73,10 @@ Narration controls scene/beat boundaries: the visual explanation must remain
 active until its narration has finished. It does not set animation speed or
 select effects. Preserve Presentation's draw/type/fade choices, normal entrance,
 exit, action and character-based typing timings. Choose draw for meaningful
-construction. Fade headings, labels, numbers, short formulas and other short
-text by default. Reserve typing for substantial passages (roughly a sentence or
+construction. Type section headings. Fade diagram labels, numbers, short formulas and other
+mechanism annotations by default. Reserve typing for substantial passages (roughly a sentence or
 more) or explanatory body text in text-heavy differences, comparisons and
-summaries; short headings/labels still fade there. General text helpers default
+summaries; short diagram labels still fade there. General text helpers default
 to fade, with typing selected explicitly for qualifying passages. Fade supporting
 entrances and all exits. Do not replace these choices with uniform fades or
 scale action duration as a percentage of the audio clip. Keep the completed
@@ -87,22 +87,28 @@ its narration completes. Do not add caption-reading holds for removed subtext.
 
 ## External subtitles
 
-Remove bottom subtext from new videos. Diagram labels, formulas, headings and
-necessary visual qualifications remain. Subtitles contain the spoken narration,
-with timings measured from audio, and are saved as a separate `.vtt` file:
+New narrated renders automatically write `MainScene.srt` next to
+`MainScene.mp4` in the same numbered media attempt folder. SRT is the desktop
+playback default; matching names support player discovery, subject to player
+settings. Subtitles remain external and selectable, never burned into frames.
+
+The export command selects format by the output extension:
 
 ```bash
-pakshi export-subtitles RUN_DIR RUN_DIR/speech-001/timing.json RUN_DIR/narration.vtt
+pakshi export-subtitles RUN_DIR TIMING_JSON RUN_DIR/media/attempt-001/MainScene.srt
+pakshi export-subtitles RUN_DIR TIMING_JSON RUN_DIR/media/attempt-001/MainScene.vtt
 ```
 
-The exporter validates the source and audio, leaves the inter-beat gap uncued,
-and refuses to overwrite an existing output. Existing recordings support
-beat-level cues. New recordings can supply measured sentence-level cues.
-Do not burn subtitles into the video or implement a player.
+SRT uses numbered cues and comma millisecond timestamps; WebVTT is retained for
+browser `<track>` integration. The exporter validates source/audio bindings,
+uses measured sentence cues (or beat cues for historical recordings), leaves
+gaps uncued and refuses to overwrite existing files. Neither export changes
+narration, timing, code or video; no rerender or new synthesis is required.
+Verification still retains its historical `narration.vtt` review artifact.
 
-Editing spoken text or TTS settings invalidates affected clips and downstream
-timing. Changing visual cues invalidates animation review/timing. Hash binding
-must prevent reuse of a manifest from an older storyboard.
+Editing spoken text or TTS settings invalidates clips and downstream timing.
+Changing visual cues invalidates animation review/timing. Hash binding prevents
+using a manifest from an older storyboard.
 
 ## Remaining work and completion checks
 
@@ -114,7 +120,8 @@ and real NVENC/AAC export, duration, cue/gap and decoded-frame checks.
 `begin(beat_id)` / `end()` measured windows. It waits to cumulative audio times
 rounded up to video frames, preventing per-segment rounding drift. Visual actions
 must fit within those windows; overruns fail. The opening uses its own measured
-segment instead of `Presentation.title_scene()`. The first trial used reviewed direct Manim calls; that trial did not preserve
+segment with `Presentation.title_scene(title, speech_timeline=timeline)` after
+`timeline.begin(title_beat_id)`; the helper calls end before its normal exit. The first trial used reviewed direct Manim calls; that trial did not preserve
 the intended presentation heuristics. Revised generation must use Presentation
 choices and defaults inside these windows, rather than stretching effects.
 The runner checks speech-window log order/times and final frame count before

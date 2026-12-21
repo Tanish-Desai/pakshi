@@ -82,6 +82,24 @@ class RenderTests(unittest.TestCase):
         self.assertTrue(second.exists())
         self.assertEqual((self.run / 'render-001.log').read_bytes(), first_log)
 
+    @patch('pakshi.render.subprocess.run')
+    def test_frame_numbers_cross_four_digit_boundary(self, execute):
+        def succeed(command, **kwargs):
+            fake_render_output(command)
+            if '--media_dir' in command:
+                media = Path(command[command.index('--media_dir') + 1])
+                frames = media / 'images/scenes/MainScene'
+                for frame in frames.glob('*.png'):
+                    frame.unlink()
+                for number in (9998, 9999, 10000, 10001):
+                    (frames / f'{number:04d}.png').write_bytes(b'synthetic PNG')
+            return subprocess.CompletedProcess(command, 0)
+        execute.side_effect = succeed
+        self.assertTrue(render_run(self.run, code_reviewed=True).exists())
+        self.assertIn('PNG frames: 4', (self.run / 'render.log').read_text())
+        export = execute.call_args.args[0]
+        self.assertEqual(export[export.index('-start_number') + 1], '9998')
+
 
 def fake_render_output(command):
     if '--media_dir' in command:

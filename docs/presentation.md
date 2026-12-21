@@ -11,6 +11,23 @@ duration report is a review signal, not a target for how much motion to add.
 It requires the existing `render` dependency extra. Older chapter runs remain
 reproducible with their original code.
 
+## Structured text surfaces
+
+Use `TextPanel(content, width=..., height=...)` for structured nodes and persistent
+calculations. Decoration defaults on: dark slate fill, muted border and padding.
+It preserves text size and rejects undersized panels. Use explicit shared sizes
+for replacements; use `.content` to recolour text without changing the fill.
+Fade/present/dismiss the entire group through Presentation. Typing still requires
+a separate Text entrance with the panel retained; do not pass a VGroup to type.
+`decorated=False` provides a plain group for a deliberate exception.
+
+Use `table_frame([column widths], [header height, row heights...], center=...)`
+behind separately revealed text for one coherent table; keep frame/header/rows
+in the intended lifecycle. Headings, brief annotations, arrow labels and labels
+already inside shapes remain plain. Never wrap individual symbols or imply
+source-domain containment through an editorial background. Route connectors to
+panel edges and reserve room for the padded surface, not just the text.
+
 ## Narrated workflow
 
 For storyboard-v3, narration sets scene/beat start and end boundaries. Preserve
@@ -32,9 +49,9 @@ headings near the top and subtext near the bottom, reserving the expanded middle
 area for visuals. Check the layout at delivered size before acceptance.
 
 Give each entity an entrance (`draw`, `fade`, or `type`) and an exit (`fade`).
-Fade in headings, labels, numbers, short formulas/comparisons and other short
-text by default, including headings in text-heavy scenes. Use draw when
-construction helps explain an object or connection. Reserve typing for a
+Type section headings. Fade diagram labels, numbers, short formulas/comparisons
+and mechanism annotations by default, even inside a text-majority section. Use draw when
+construction helps explain an object or connection. Use typing for section headings and a
 substantial passage (roughly a sentence or more) or the explanatory body of a
 text-heavy scene, such as differences, a comparison or a summary. A short label
 inside such a scene still defaults to fade. Choose by the text's role and amount,
@@ -163,3 +180,14 @@ transition IDs; presentation checks include them in review clip selection.
 The sample in `examples/zoom/` retains the S-012 PNG/full-redraw/still-hold
 workaround using a MovingCamera subclass. A regular Camera subclass cannot
 replace it. This is not a general runner repair or a screen-overlay system.
+
+### Narrated opening
+
+For a measured first narration segment, call `timeline.begin(title_beat_id)`
+then `p.title_scene(title, speech_timeline=timeline)`. This optional argument
+preserves normal entrances, scale action and minimum readable hold, then calls
+`timeline.end()` while the title is visible. Only its completed hold extends.
+The normal 0.6-second fade and 0.4-second pause occupy the one-second gap before
+the next beat. Do not call timeline.end twice for this beat. A title clip shorter
+than the normal entrance/scale/minimum hold is a timing conflict, not a reason
+to speed effects up. Silent `title_scene(title)` behavior is unchanged.

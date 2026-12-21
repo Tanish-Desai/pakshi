@@ -147,10 +147,10 @@ Typing, fades, moving cards and icons do not by themselves turn text into a
 mechanism. Helpers implement the chosen explanation; they must not select it.
 
 For new helper-based runs, specify each entity's entrance as `draw`, `fade`, or
-`type`, and its exit as `fade`. Headings, labels, numbers, short formulas and
-other short text default to fade. Reserve typing for substantial passages
-(roughly a sentence or more) or explanatory body text in text-heavy differences,
-comparisons and summaries; their short headings/labels still fade. Record why a
+`type`, and its exit as `fade`. Type section headings and explanatory text in
+text-heavy differences, comparisons and summaries. Diagram labels, numbers, short
+formulas and mechanism annotations default to fade, even within a text-majority
+section. Do not type diagram labels sequentially. Record why a
 passage warrants typing. Comparison headers fade and need a distinct band or
 underline; reveal body rows in reading order with fade for short rows and typing
 only for qualifying explanatory rows. Reading holds start after entrances finish. Avoid instant visible additions/removals and reverse-
@@ -248,3 +248,12 @@ identity. Do not require zooms or automatic cleanup of detail labels. Detail
 motion must explain the chosen mechanism/relationship; zoom alone is orientation.
 Include camera durations once in Estimated seconds, with separate settled holds.
 Review overview and detail legibility and the transitions in playback.
+
+## Measured direction workflow
+
+For new Sol Medium runs the compact [authoring guide](../prompts/explain.txt)
+specifies the storyboard-v3 subset. Use the worked question and ordered
+evidence fields to describe why the learner can infer the answer. At review
+check source coverage, qualifications and feasibility before synthesis.
+Let the visual author choose labels and effects using [direction](direction.md).
+The longer template remains available for direct Manim work.

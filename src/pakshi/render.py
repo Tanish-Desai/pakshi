@@ -9,6 +9,7 @@ import subprocess
 import sys
 import tempfile
 
+from pakshi.checkout import module_command
 from pakshi.storyboard import check_run_plan, check_storyboard
 
 
@@ -64,8 +65,8 @@ def render_run(run_dir: Path, *, code_reviewed: bool = False, timeout: int = 300
             raise ValueError('scenes.py must bind SPEECH_MANIFEST_SHA256 to the reviewed timing manifest')
 
     log, media = _new_log(run_dir)
-    command = [
-        sys.executable, "-m", "pakshi.render_frames", "render", "-ql", "--renderer", "cairo",
+    command = module_command(sys.executable, "pakshi.render_frames") + [
+        "render", "-ql", "--renderer", "cairo",
         "--format", "png-sequence", "--disable_caching", "--progress_bar", "none",
         "--media_dir", str(media), "--output_file", ENTRY_SCENE,
         str(code), ENTRY_SCENE,
@@ -104,7 +105,7 @@ def render_run(run_dir: Path, *, code_reviewed: bool = False, timeout: int = 300
                 sequences = [path for path in sequences if path.is_dir() and list(path.glob("*.png"))]
                 if len(sequences) != 1:
                     raise ValueError("Manim did not produce one PNG sequence")
-                frames = sorted(sequences[0].glob("*.png"))
+                frames = sorted(sequences[0].glob("*.png"), key=lambda frame: int(frame.stem))
                 numbers = [int(frame.stem) for frame in frames]
                 if numbers != list(range(numbers[0], numbers[0] + len(numbers))):
                     raise ValueError("PNG sequence has missing or unordered frame numbers")
@@ -128,6 +129,10 @@ def render_run(run_dir: Path, *, code_reviewed: bool = False, timeout: int = 300
                          "-movflags", "+faststart", str(video)], "NVENC export")
                 if not video.exists() or video.stat().st_size == 0:
                     raise ValueError("NVENC did not produce a nonempty MainScene.mp4")
+                if narration is not None:
+                    from pakshi.subtitles import export_subtitles
+                    subtitle = export_subtitles(run_dir, speech_timing, video.with_suffix('.srt'))
+                    output.write(f"Subtitles: {subtitle}\n")
                 output.write(f"PNG frames: {len(frames)}\nVideo: {video}\n")
         return video
     except subprocess.TimeoutExpired as error:

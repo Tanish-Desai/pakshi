@@ -55,7 +55,7 @@
 - **Narration ID:** <scene_id>.<name>.voice
 - **Narration:** <exact spoken sentence or closely connected sentences; no stage directions>
 - **Visual cue:** <what starts, changes or finishes with this narration segment>
-- **Sequence:** <ordered actions linked to this narration segment; explicit draw/fade/type entrances and fade exits; fade headings, labels and short text by default; reserve typing for substantial passages or text-heavy explanatory bodies and state why; retain presentation entrance/exit choices and normal motion/typing durations; no burned-in bottom subtext; finish speech before exiting the beat>
+- **Sequence:** <ordered actions linked to this narration segment; explicit draw/fade/type entrances and fade exits; type section headings and text-heavy explanatory content; fade diagram labels and short mechanism annotations; reserve typing for substantial passages or text-heavy explanatory bodies and state why; retain presentation entrance/exit choices and normal motion/typing durations; no burned-in bottom subtext; finish speech before exiting the beat>
 - **After:** <resulting visible state and caption>
 
 Repeat beats as needed; avoid a second explanation hidden in stage directions.

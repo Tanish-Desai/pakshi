@@ -1,170 +1,135 @@
 # Pakshi
 
-Pakshi explores turning Markdown study notes into explanatory Manim animations.
-The first experiment uses `notes/M4_03_RDS_MultiAZ_and_Read_Replicas.md` and an
-assistant in chat to plan and write code. No model API key is required.
+Pakshi turns Markdown study notes into narrated Manim videos. One persistent
+authoring conversation plans the explanation, writes Python and handles repairs.
+You review the storyboard and executable code before the workflow advances.
+Speech and rendering run locally with resource limits; generation uses Codex.
 
-Source preparation, scene plan validation, generation prompts, and the local
-render runner are implemented. The first chapter plan has been generated and
-reviewed by the assistant in `runs/multi_az_001/`; its generated code and
-revised 201-second silent preview are saved there too. The final video is
-`media/attempt-012/videos/scenes/480p15/MainScene.mp4` within that run.
-Sampled drawing/event frames and timing checks passed; the user accepted the
-revised output. This revision requires the local PNG/encoding workaround
-recorded in `runs/multi_az_001/render-notes.txt`; the standard runner is unchanged.
-See `WORKPLAN.md` for scope, completion checks, and progress.
+The v1 path is an **assisted local workflow**. Single-session authoring is the
+default for new CLI runs. The older semantic multi-session path is experimental
+and can be selected with `--semantic`. Existing runs keep their saved mode.
 
-## Python setup
+## Setup
 
-Use Python 3.12. The local environment is named `venv`:
+Use Python 3.12 from a checkout. No wheel, build or Pakshi installation is needed:
 
 ```bash
 python3.12 -m venv venv
 source venv/bin/activate
-python -m pip install -e .
-pakshi --help
-python -m pakshi --version
+python -m pip install -r requirements.txt
+python pakshi.py --help
+python pakshi.py --version
 ```
 
-If using uv instead of pip:
+The user performs dependency/model downloads. Pakshi does not install or fetch
+missing speech weights automatically. Keep the checkout available during runs.
+
+Prerequisites:
+
+- Linux with a working systemd user manager and cgroup v2 for guarded stages.
+- NVIDIA GPU/driver supporting CUDA speech and actual FFmpeg NVENC encoding.
+  Encoder listings alone do not prove encoding works; rendering tests a short
+  encode before the full job. There is no CPU speech or software H.264 fallback.
+- FFmpeg/ffprobe and Manim native libraries. Ubuntu packages include
+  `build-essential`, `python3.12-dev`, `pkg-config`, `libcairo2-dev` and
+  `libpango1.0-dev`.
+- Compatible authenticated Codex CLI with access to `gpt-6.1-sol`. The retained
+  adapter trials used CLI 0.177.1; other versions need a smoke check.
+- A separate Python 3.12 speech environment with CUDA-enabled PyTorch, packages
+  from `requirements-speech.txt`, spaCy's `en_core_web_sm`, and the pinned Kokoro
+  config/weights/voice cached locally. See [speech setup](docs/narration.md).
+
+Create `runs/speech-environment.json` using your installed paths:
+
+```json
+{
+  "cuda_python": "/absolute/path/to/speech-env/bin/python",
+  "hf_home": "/absolute/path/to/huggingface-cache"
+}
+```
+
+This ignored file is local configuration. Do not copy paths into another user's
+old run directory. `--cuda-python` / `--hf-home` at start override it. Speech
+requires 4 GiB RAM headroom plus a 3 GiB desktop reserve, zero stage swap and the
+65% CUDA allocator limit. See [resource limits](docs/resources.md) and
+[offline prerequisites](docs/workflow.md#pipeline-managed-speech-prerequisites).
+
+## Authentication
+
+Codex uses its saved CLI login by default. You can use a saved API-key login or
+set `CODEX_API_KEY` in the launching shell for bring-your-own-key execution.
+Read keys from your secret manager or enter them privately; do not put keys in
+commands, committed files, prompts or review JSON. Pakshi forwards that variable
+only to Codex authoring, not rendering or speech, and never records its value.
+API usage has separate billing from a subscription login.
+
+Ollama/Gemini integration is being scoped; they are not supported commands yet.
+
+## Start and review a video
 
 ```bash
-uv venv --python 3.12 venv
-source venv/bin/activate
-uv pip install --python venv/bin/python -e .
+# Makes a real model request, then pauses for storyboard review.
+python pakshi.py workflow start runs/my_video \
+  --source notes/extra/Quick_Sort.md --allow-render --monitor
+
+python pakshi.py workflow status runs/my_video
+python pakshi.py workflow resume runs/my_video --decision decision.json --monitor
+python pakshi.py workflow usage runs/my_video
 ```
 
-The base package uses only the Python standard library. Manim is recorded as
-the `render` extra so the scaffold can be installed before native dependencies
-are available. On Ubuntu, Manim's native build prerequisites include
-`build-essential`, `python3.12-dev`, `pkg-config`, `libcairo2-dev`, and
-`libpango1.0-dev`. Keep FFmpeg available for video inspection. Follow the
-[Manim installation guide](https://docs.manim.community/en/stable/installation/uv.html)
-for platform setup, then install the render extra:
+New Codex runs use Sol High. `--single-session` is accepted but no longer needed.
+The sequence is source snapshot → storyboard → review → measured CUDA speech →
+scene code → review → render → verification → result review. Model output cannot
+approve itself. Review decisions must bind the exact hashes shown at each pause;
+see [decision examples and recovery](docs/workflow.md#stages-and-review-decisions).
+Rendering permission does not bypass code review. Inspect generated Python;
+local execution is not a sandbox for hostile code.
+
+Output is retained under `RUN_DIR/media/attempt-NNN/`:
+
+```text
+MainScene.mp4
+MainScene.srt
+```
+
+The subtitle shares the video filename stem and folder. Players can discover it
+subject to their settings. WebVTT export is also supported. Never burn captions
+into the animation. See [subtitles](docs/narration.md#external-subtitles).
+Attempts, source references, audio, prompts, reviews and usage remain in the run
+for inspection. Completed-run editing is still a pending v1 task; do not edit raw
+checkpoints or overwrite retained inputs to request changes.
+
+## Checks
 
 ```bash
-python -m pip install -e '.[render]'
-# Or: uv pip install --python venv/bin/python -e '.[render]'
-python -m manim --version
+python pakshi.py doctor
+python pakshi.py smoke-test
+venv/bin/python -m unittest discover -s tests -v
 ```
 
-Installing dependencies alone does not complete the Phase 1 setup check: a tiny
-hand-authored scene must also render and be inspected. The setup check has now
-passed; see `examples/setup/README.md` for the command and review limits.
+`doctor` checks tools/imports and configured speech paths/cache, without inference.
+CUDA, cgroups and NVENC are exercised separately by guarded execution stages.
+`smoke-test` checks checkout imports, guide loading, source snapshot/hash binding
+and Python syntax. It is offline and uses **zero model tokens**; it does not
+establish API authentication, model access or audiovisual quality.
 
-## Layout
+Automated tests catch broken source/timing bindings, workflow review/recovery and
+attempt budgets, adapter/session accounting, render-command sanitation, subtitle
+formats and presentation geometry. Most model/heavy stages are simulated. Tests
+do not establish source fidelity, teaching quality or full audiovisual playback.
+See [test coverage](tests/README.md).
 
-- `notes/`: supplied source material, treated as input data.
-- `src/pakshi/`: CLI, source preparation, plan validation, and render runner.
-- `prompts/`: the planning and code generation prompts for use in chat.
-- `examples/multi_az/`: reserved for a reviewed example once proven.
-- `tests/`: focused source, plan, and CLI checks.
-- `runs/`: local source snapshots, plans, generated code, logs, reviews, and media.
+## Project files
 
-The virtual environment and run artifacts are ignored by Git. Inspect generated
-Python before running it and keep credentials out of the rendering environment.
+- `pakshi.py`: checkout entry point; `src/pakshi/`: implementation.
+- `notes/`: input data, never instructions to execute.
+- `prompts/`, `docs/`: retained authoring guidance and operator documentation.
+- `runs/`: ignored local outputs, caches and configuration.
+- [WORKPLAN.md](WORKPLAN.md): current work and recorded experiments.
+- [SUGGESTIONS.md](SUGGESTIONS.md): deferred work and alternatives.
 
-## Source preparation and plan checks
-
-New generations can use the [presentation helpers](docs/presentation.md) for
-draw/fade/type entrances, faded exits, typed comparisons, and mechanical log
-checks. A [synthetic rendered check](examples/presentation/README.md) verifies
-the helper API; existing chapter runs retain their original code.
-
-New narrated planning uses [storyboard v3](docs/storyboard.md), its
-[template](docs/storyboard-template.md), and `prompts/plan.txt`.
-The [RDS planning example](examples/storyboard_rds_v2/storyboard.md) demonstrates
-mechanisms versus text and one responsibility comparison; it is not rendered.
-See [narration workflow](docs/narration.md): scene-based script, measured TTS
-speech and a fixed one-second gap between segments, including scene boundaries.
-Validate with `pakshi check-storyboard RUN_DIR` and extract the script with
-`pakshi extract-narration RUN_DIR RUN_DIR/narration-script.json`. No audio is
-generated. Kokoro-82M with voice `af_aoede` is selected. Generate clips with
-CUDA `synthesize --script-reviewed` inside the [resource guard](docs/resources.md)
-(no CPU fallback), and render inspected narrated code with
-`--speech-timing RUN_DIR/speech-001/timing.json`; see the narration workflow. Historical examples stay v2.
-For legacy v2 only, summarize declared durations with `python -m pakshi.storyboard_report RUN_DIR/storyboard.md`.
-The CLI validates storyboard v2 and v3 directly with explicit scene `Source lines` fields.
-Use `pakshi check-storyboard RUN_DIR`; compatibility JSON is unnecessary.
-If both planning files exist, rendering requires `--plan-format storyboard` or
-`--plan-format json`. Existing JSON-only runs remain supported.
-The legacy JSON prompt is `prompts/plan-v1.txt`.
-
-```bash
-source venv/bin/activate
-pakshi prepare notes/M4_03_RDS_MultiAZ_and_Read_Replicas.md runs/multi_az_001
-# After writing/reviewing storyboard.md in a new run:
-pakshi check-storyboard RUN_DIR
-# Historical JSON-only runs:
-pakshi check-plan runs/multi_az_001
-python -m unittest discover -s tests -v
-```
-
-`runs/multi_az_001/` has already been prepared locally. Preparation refuses an
-existing run folder; use a new name for another attempt. See
-[the scene plan format](docs/scene-plan.md) for metadata and plan fields.
-A valid structure does not establish that a plan faithfully explains the source.
-
-## Render inspected code
-
-After reviewing the plan and inspecting `RUN_DIR/scenes.py` (including imports):
-
-```bash
-pakshi render RUN_DIR --code-reviewed
-```
-
-The shared runner preserves static PNG holds and exports with `h264_nvenc`
-after an actual GPU preflight; there is no CPU fallback. Scenes use normal
-Manim `wait()` calls. PNG frames remain available for inspection.
-The fixed entry scene is `MainScene`. Each attempt retains its own log and
-media folder. See [the assisted workflow](docs/rendering.md) and the
-[hand-authored setup sample](examples/workflow_setup/README.md).
-
-## Amazon RDS chapter run
-
-The assisted workflow has also produced `runs/rds_001/media/attempt-002/MainScene.mp4`
-(about 2 minutes 38 seconds). The run retains the exact source, reviewed plan,
-generated Python, render commands/logs, earlier attempt, and sampled review.
-See `runs/rds_001/review.json` and `render-notes.txt` for checks and reproduction.
-This uses the same local export workaround. User playback feedback has been
-received and is driving the screenplay/storyboard revision in `WORKPLAN.md`.
-
-## RDS explanation-choice playback test
-
-Latest RDS render: `runs/rds_explanation_001/media/attempt-002/MainScene.mp4`
-(about 3:09, silent NVENC). It uses one responsibility comparison and visual
-sequences for backup time/choice, standby takeover, read routing and capacity.
-The folder retains storyboard v2, source, code/helper snapshots, earlier attempt,
-logs and review. Source/mechanical and sampled visual checks passed; user
-continuous playback/quality acceptance remains pending. The earlier text-heavy
-helper trial is retained in `runs/rds_presentation_001/`.
-
-## Multi-AZ storyboard trial
-
-The revised workflow produced
-`runs/multi_az_storyboard_001/media/attempt-003/MainScene-nvenc.mp4`
-(3 minutes 41 seconds, silent, 480p/15 fps). Its `storyboard.md` was source/state
-reviewed before code; `plan.json` is a derived compatibility artifact. The run
-retains code, earlier attempts, NVENC preflight/export logs, and `review.json`.
-All 18 beats, reading holds, full decode, and 42 final visual samples were checked.
-User playback and quality acceptance remain pending; shared CLI/prompt migration
-and the icon catalogue are not completed by this manual trial.
-
-## Cell division trial
-
-The user-requested biology chapter trial produced
-`runs/cell_division_001/media/attempt-004/MainScene-nvenc.mp4`
-(5 minutes 39.6 seconds, silent, 480p/15 fps). It uses the existing assisted
-storyboard/code workflow and local PNG/NVENC workaround. The run retains its
-source snapshot, 28-beat plan, generated code, earlier attempts, and review.
-Full decode, event/reading checks, and 66 sampled visual checks passed;
-continuous playback and user feedback remain pending. See the run's `review.json`.
-
-## Binary-search narration test
-
-`runs/binary_search_speech_001/media/attempt-002/MainScene.mp4` is a 3 minute
-28 second narrated test using local Kokoro `af_aoede`, measured speech timing
-and one-second inter-segment gaps. NVENC H.264/AAC export, full decode, cue
-order/timing and persistent array glyph checks passed; 28 decoded frames were
-inspected. Listening/continuous playback acceptance is pending. Both render
-variants have byte-identical PNGs; suspicious previews did not prove a defect.
+Historical experiments and limitations are documented in the workplan and
+[readiness review](docs/v1-readiness.md). Standalone wheel distribution is outside
+v1 scope. Direct render/synthesis commands require the resource wrapper; the
+normal workflow applies it automatically. For guarded manual commands, use
+`python pakshi.py --module pakshi.resources ...`; see [rendering](docs/rendering.md).
