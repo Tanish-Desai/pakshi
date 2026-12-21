@@ -437,9 +437,15 @@ def validate_decision(decision, payload):
                 raise ValueError('record each result check separately as passed or pending')
 
 
-def initialize(source, run, *, cuda_python='', allow_render=False, model=MODEL, structured_animation=True, hf_home='', semantic=True, single_session=False, provider='codex', api_model=None, ollama_url='http://localhost:11434'):
+def initialize(source, run, *, cuda_python='', allow_render=False, model=MODEL, structured_animation=True, hf_home='', semantic=True, single_session=False, provider='codex', api_model=None, ollama_url='http://localhost:11434', fallback_models=None):
     from pakshi.api_authoring import validate_provider
     validate_provider(provider, api_model, ollama_url)
+    from pakshi.api_authoring import GEMINI_FALLBACKS
+    if fallback_models is not None and provider != 'gemini':
+        raise ValueError('fallback models apply only to Gemini')
+    fallbacks = list(GEMINI_FALLBACKS) if provider == 'gemini' and fallback_models is None else list(fallback_models or [])
+    if len(fallbacks) > 4 or any(not isinstance(m, str) or not m.strip() for m in fallbacks):
+        raise ValueError('use at most four nonempty fallback model IDs')
     if provider != 'codex' and not single_session:
         raise ValueError('API providers require single-session mode')
     if single_session:
@@ -454,7 +460,7 @@ def initialize(source, run, *, cuda_python='', allow_render=False, model=MODEL, 
     guides = folder / 'guides.json'
     dump(guides, authoring_guides(single_session=single_session, semantic=semantic))
     state = {'run_dir': str(run), 'run_id': run.name, 'version': 4 if semantic else 3, 'authoring_sessions': {},
-             'settings': {'provider': provider, 'ollama_url': ollama_url, 'single_session': single_session, 'model': api_model if provider != 'codex' else 'gpt-6.1-sol' if semantic or single_session else model, 'reasoning_effort': 'medium' if semantic else CREATION_EFFORT, 'revision_effort': 'high' if single_session else REVISION_EFFORT, 'persistent_authoring': True, 'structured_animation': structured_animation,
+             'settings': {'gemini_fallback_models': fallbacks, 'provider': provider, 'ollama_url': ollama_url, 'single_session': single_session, 'model': api_model if provider != 'codex' else 'gpt-6.1-sol' if semantic or single_session else model, 'reasoning_effort': 'medium' if semantic else CREATION_EFFORT, 'revision_effort': 'high' if single_session else REVISION_EFFORT, 'persistent_authoring': True, 'structured_animation': structured_animation,
                           'cuda_python': str(Path(cuda_python).absolute()) if cuda_python else '',
                           'hf_home': str(Path(hf_home).absolute()) if hf_home else '',
                           'sentence_cues': semantic, 'sentence_pause': 0.75, 'allow_render': allow_render, 'render_timeout': 600},

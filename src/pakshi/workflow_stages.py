@@ -216,7 +216,8 @@ class Services:
             result = generate_api(request, attempt / 'adapter', provider=provider,
                                   base=state['settings']['ollama_url'],
                                   history_dir=Path(state['run_dir'])/'workflow'/'conversations',
-                                  expected_hash=previous.get('history_sha256') if previous else None)
+                                  expected_hash=previous.get('history_sha256') if previous else None,
+                                  fallback_models=state['settings'].get('gemini_fallback_models', []))
         if persistent:
             if result['status'] == 'completed':
                 # The session already contains its own output; do not send it

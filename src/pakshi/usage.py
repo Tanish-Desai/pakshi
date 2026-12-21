@@ -46,10 +46,12 @@ def report(run):
         total, cached = usage['input_tokens'], usage['cached_input_tokens']
         usage['uncached_input_tokens'] = total - cached if total is not None and cached is not None and cached <= total else None
         rows.append({'provider': metadata.get('provider', 'codex'), 'attempt': folder.name, 'stage': stage, 'node': 'generate_' + stage, 'purpose': request.get('stage'),
-                     'model': metadata.get('requested_model', request.get('model')),
+                     'requested_model': metadata.get('requested_model', request.get('model')),
+                     'model': metadata.get('selected_model') or metadata.get('requested_model', request.get('model')),
                      'effort': metadata.get('reasoning_effort', request.get('reasoning_effort')),
                      'session_id': metadata.get('thread_id', request.get('session_id')),
                      'resumed_session_id': request.get('session_id'),
+                     'selected_model': metadata.get('selected_model'), 'calls': metadata.get('calls', []),
                      'usage_basis': metadata.get('usage_basis', 'legacy_independent_invocation'),
                      'session_cumulative_usage': metadata.get('session_cumulative_usage'),
                      'status': result.get('status', 'incomplete'), 'failure': result.get('failure'),
@@ -66,6 +68,7 @@ def report(run):
                       'Reasoning output is reported separately; do not add it to output without provider semantics.',
                       'Unknown fields/attempts remain unknown, not zero usage.',
                       'Resumed turns use cumulative-counter deltas; unavailable baselines remain unknown.',
+                      'Failed fallback calls may have unreported usage; known token totals exclude it.',
                       'This is provider-reported token usage, not subscription quota or a monetary bill.']}
 
 

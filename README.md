@@ -87,12 +87,36 @@ API conversation history lives in `RUN/workflow/conversations/`, with retained
 attempt payloads/responses and history hashes. Keep run files private. Each turn
 sends prior history; local storage does not imply caching or reduced token use.
 On resume, omit provider/model/server flags: the saved settings are reused.
-Provider/auth/network/timeout errors pause without automatic retries or provider
-fallback. Model quality and context limits vary; an API integration does not
+Errors pause without automatic same-model retries or provider changes. Gemini
+can try its bounded fallback model list on HTTP 404, 429 and 5xx responses. Model quality and context limits vary; an API integration does not
 establish that its renders match the Codex trials.
 
 Tests cover fixture HTTP and synthetic provider responses; no paid API or local
 model inference has been run to certify a particular Gemini/Ollama model.
+
+### Gemini fallbacks for free-tier use
+
+Keep the primary explicit; `--model gemini-3.8-flash` is the recommended starting
+point. New Gemini runs save this fallback order (duplicates skipped):
+`gemini-3.8-flash`, `gemini-3.5-flash-lite`, `gemini-3.1-flash-lite`.
+These models have free-tier input/output listed in Google's
+[API pricing](https://ai.google.dev/gemini-api/docs/pricing) as checked 2026-12-20.
+Free quotas/access depend on your API project; the Gemini app plan is separate,
+and choosing these IDs does not disable billing on a paid project.
+
+Use repeated `--fallback-model MODEL` flags to replace the list, or
+`--no-fallbacks` to disable it. Flags apply only at start and only to Gemini.
+Each unique model is tried once on HTTP 404/429/5xx, sharing the original turn's
+wall-clock deadline. No retry/sleep loop is added. Authentication errors,
+malformed/truncated/safety-blocked responses, timeouts and connection failures
+stop normally. Exhausting the list pauses for review; it does not reset budgets.
+After success, the working model is preferred on later turns.
+
+A cross-model switch replays visible conversation text without another model's
+thought/signature metadata. Original native history is retained with a per-message
+model ledger. Calls, statuses and the selected model are saved in attempt records
+and usage reports. Failed calls may have unreported usage; no zero-cost assumption
+is made. Old checkpoints with no saved fallback list keep fallback disabled.
 
 ## Start and review a video
 

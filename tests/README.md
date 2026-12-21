@@ -113,3 +113,8 @@ Gemini signature preservation, explicit model selection, transcript integrity,
 unknown usage, API-key isolation, malformed/truncated/tool responses and bounded
 no-retry failures. They make no paid API calls, run no model inference and download
 nothing. One exact-prompt-wording test was removed; operational checks retained.
+
+Gemini fallback tests check 404/429/5xx progression, no fallback for authentication,
+network/timeout, malformed or blocked output, working-model preference across
+turns, cross-model visible-text replay and same-model signature preservation.
+The local worker fixture checks redacted HTTP status reporting. No quota used.

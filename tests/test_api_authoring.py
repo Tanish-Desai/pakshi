@@ -44,7 +44,9 @@ class APITests(unittest.TestCase):
                 def http(command, **kwargs):
                     bodies.append(json.loads(kwargs['input']))
                     self.assertNotIn('synthetic-key', kwargs['input'])
-                    self.assertEqual(kwargs['timeout'], 600 if len(bodies)==1 else 1800)
+                    limit = 600 if len(bodies)==1 else 1800
+                    self.assertGreater(kwargs['timeout'], limit-10)
+                    self.assertLessEqual(kwargs['timeout'], limit)
                     return subprocess.CompletedProcess(command,0,json.dumps(response(provider)),'')
                 with patch.dict(os.environ, {'GEMINI_API_KEY':'synthetic-key'}), \
                      patch('pakshi.api_authoring.subprocess.run', side_effect=http):
@@ -99,6 +101,53 @@ class APITests(unittest.TestCase):
                 self.assertEqual(out['status'],'failed');http.assert_not_called()
                 self.assertEqual(out['metadata']['history_sha256'], 'wrong')
 
+    def test_gemini_fallback_order_sticky_model_and_visible_history(self):
+        from dataclasses import replace
+        for status in (404, 429, 500, 503):
+            with self.subTest(status=status), tempfile.TemporaryDirectory() as d:
+                root=Path(d); req=Request('turn','storyboard','task','data','primary',
+                                          persist_session=True,session_directory=d)
+                calls=[]
+                def http(command, **kwargs):
+                    calls.append((command[3],json.loads(kwargs['input'])))
+                    if len(calls)==1:
+                        return subprocess.CompletedProcess(command,1,'',json.dumps({'http_status':status}))
+                    return subprocess.CompletedProcess(command,0,json.dumps(response('gemini')),'')
+                with patch.dict(os.environ,{'GEMINI_API_KEY':'synthetic-key'}), \
+                     patch('pakshi.api_authoring.subprocess.run',side_effect=http):
+                    first=generate_api(req,root/'one',provider='gemini',base='http://localhost',
+                                       history_dir=root/'history',fallback_models=['secondary','third'])
+                    self.assertEqual(first['status'],'completed')
+                    self.assertEqual(first['metadata']['selected_model'],'secondary')
+                    second=generate_api(replace(req,session_id=first['metadata']['thread_id']),root/'two',
+                          provider='gemini',base='http://localhost',history_dir=root/'history',
+                          expected_hash=first['metadata']['history_sha256'],fallback_models=['secondary','third'])
+                self.assertEqual(second['status'],'completed')
+                self.assertIn('/primary:',calls[0][0]);self.assertIn('/secondary:',calls[1][0])
+                self.assertIn('/secondary:',calls[2][0])
+                self.assertEqual(len(calls[2][1]['contents']),3)
+                self.assertEqual(first['metadata']['calls'][0]['http_status'],status)
+                from pakshi.api_authoring import replay
+                parts=response('gemini')['candidates'][0]['content']
+                self.assertIn('thoughtSignature', replay([parts],['secondary'],'secondary')[0]['parts'][0])
+                self.assertNotIn('thoughtSignature', replay([parts],['secondary'],'third')[0]['parts'][0])
+
+    def test_gemini_no_fallback_for_auth_invalid_output_or_timeout(self):
+        for fault in (400,401,403,'network','json','blocked','timeout'):
+            with self.subTest(fault=fault), tempfile.TemporaryDirectory() as d:
+                root=Path(d); req=Request('one','storyboard','task','data','primary',persist_session=True,session_directory=d)
+                raw=response('gemini')
+                if fault=='blocked': raw['candidates'][0]['finishReason']='SAFETY'
+                work=subprocess.CompletedProcess([],0 if fault in ('json','blocked') else 1,
+                     'bad json' if fault=='json' else json.dumps(raw),
+                     json.dumps({'http_status':fault}) if isinstance(fault,int) else '')
+                with patch.dict(os.environ,{'GEMINI_API_KEY':'synthetic-key'}), \
+                     patch('pakshi.api_authoring.subprocess.run',return_value=work,
+                           side_effect=subprocess.TimeoutExpired('http',1) if fault=='timeout' else None) as http:
+                    out=generate_api(req,root/'attempt',provider='gemini',base='http://localhost',
+                                     history_dir=root/'history',fallback_models=['secondary'])
+                self.assertEqual(out['status'],'failed');http.assert_called_once()
+
     def test_http_worker_with_local_fixture_server(self):
         from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
         import threading
@@ -107,6 +156,8 @@ class APITests(unittest.TestCase):
         received = []
         class Handler(BaseHTTPRequestHandler):
             def do_POST(self):
+                if self.path == '/status':
+                    self.send_response(429);self.end_headers();self.wfile.write(b'secret error body');return
                 received.append((self.headers.get('x-goog-api-key'),
                                  json.loads(self.rfile.read(int(self.headers['Content-Length'])))))
                 self.send_response(200); self.end_headers()
@@ -122,6 +173,11 @@ class APITests(unittest.TestCase):
                          input='{"test":true}',capture_output=True,text=True,env=env,timeout=10)
                 self.assertEqual(proc.returncode,0,proc.stderr)
                 self.assertEqual(json.loads(proc.stdout),{'ok':True})
+            error = subprocess.run([sys.executable,str(Path(api.__file__).resolve()),'--http',
+                       f'http://127.0.0.1:{server.server_port}/status','gemini'],
+                       input='{}',capture_output=True,text=True,env=env,timeout=10)
+            self.assertEqual(json.loads(error.stderr), {'http_status':429})
+            self.assertNotIn('secret error body', error.stdout+error.stderr)
             self.assertIsNone(received[0][0])
             self.assertEqual(received[1][0],'synthetic-key')
         finally:

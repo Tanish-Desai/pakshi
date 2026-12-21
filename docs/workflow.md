@@ -426,7 +426,8 @@ non-streaming responses and `keep_alive: 0`; no pull/install requests are made.
 model memory is managed by that server, not Pakshi's speech/render cgroups.
 Gemini uses the fixed HTTPS generateContent endpoint, `GEMINI_API_KEY` in a header,
 and JSON-schema output. No tools are offered or executed. Unexpected tool calls,
-truncated/blocked/malformed responses and HTTP failures pause without retries.
+truncated/blocked/malformed responses pause without retries. Gemini HTTP 404/429/5xx
+can advance through the saved fallback list; other HTTP failures pause.
 
 The single author registry retains a UUID and digest of its per-run transcript
 in `workflow/conversations/`. Gemini model content parts/signatures are preserved
@@ -449,3 +450,24 @@ References: [Ollama chat](https://docs.ollama.com/api/chat),
 [structured output](https://ai.google.dev/gemini-api/docs/structured-output).
 Implementation checks use fixture HTTP and synthetic responses, not live-model
 quality or billing checks. The zero-token smoke test remains offline.
+
+### Gemini fallback policy
+
+See [Gemini free-tier setup](../README.md#gemini-fallbacks-for-free-tier-use).
+Default new-run candidates after the explicit primary are gemini-3.8-flash,
+gemini-3.5-flash-lite and gemini-3.1-flash-lite; duplicates skipped. Selection
+is saved at initialization, not recomputed on resume. Older runs remain unchanged.
+Overrides: repeat --fallback-model, or --no-fallbacks; at most four fallbacks.
+No cross-provider fallback. Each unique model gets one request and the entire
+chain shares the existing generation deadline. Every subcall is journaled in
+calls.json; selected_model appears in usage rows and grouping. Failed subcalls
+with unknown usage remain explicitly unreported, never counted as zero.
+A 404 (unavailable model), 429 or 5xx advances; other errors stop.
+
+On model changes, request history includes prior visible user/assistant text.
+Thought parts/signatures are only replayed natively to their originating model.
+The original transcript is not overwritten by the simplified request view.
+This text-only authoring adapter does not implement tool-call continuation.
+[Google's signature guidance](https://docs.cloud.google.com/gemini/platform/models/capabilities/thinking/thought-signatures)
+explains the model scope of reasoning state. No live free-tier quota or billing
+checks were performed; fixture tests do not establish equal output quality.

@@ -58,6 +58,9 @@ def main() -> None:
     workflow.add_argument("--provider", choices=("codex", "ollama", "gemini"), default=None)
     workflow.add_argument("--model", help="Required explicit model for Ollama/Gemini")
     workflow.add_argument("--ollama-url", default=None, help="Ollama server URL (default http://localhost:11434)")
+    fallbacks = workflow.add_mutually_exclusive_group()
+    fallbacks.add_argument("--fallback-model", action="append", help="Ordered Gemini fallback; repeat to override defaults")
+    fallbacks.add_argument("--no-fallbacks", action="store_true", help="Disable Gemini fallback")
     workflow.add_argument("--decision", type=Path, help="JSON review/retry decision for resume")
     args = parser.parse_args()
     try:
@@ -80,8 +83,8 @@ def main() -> None:
                     raise ValueError("workflow start requires --source")
                 if args.model and (args.provider or "codex") == "codex":
                     raise ValueError("--model currently applies to Ollama/Gemini; Codex retains its selected policy")
-                initialize(args.source, args.run_dir, cuda_python=args.cuda_python, hf_home=args.hf_home, allow_render=args.allow_render, single_session=args.single_session is not False, provider=args.provider or "codex", api_model=args.model, ollama_url=args.ollama_url or "http://localhost:11434")
-            elif args.provider or args.model or args.ollama_url:
+                initialize(args.source, args.run_dir, cuda_python=args.cuda_python, hf_home=args.hf_home, allow_render=args.allow_render, single_session=args.single_session is not False, provider=args.provider or "codex", api_model=args.model, ollama_url=args.ollama_url or "http://localhost:11434", fallback_models=[] if args.no_fallbacks else args.fallback_model)
+            elif args.provider or args.model or args.ollama_url or args.fallback_model or args.no_fallbacks:
                 raise ValueError("provider, model and server are start-only; resume retains saved settings")
             elif args.single_session is not None:
                 raise ValueError("workflow mode applies only to start; resume retains the saved mode")
