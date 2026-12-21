@@ -471,3 +471,27 @@ This text-only authoring adapter does not implement tool-call continuation.
 [Google's signature guidance](https://docs.cloud.google.com/gemini/platform/models/capabilities/thinking/thought-signatures)
 explains the model scope of reasoning state. No live free-tier quota or billing
 checks were performed; fixture tests do not establish equal output quality.
+
+### Key selection precedes model fallback
+
+`GEMINI_API_KEYS` and `OLLAMA_API_KEYS` accept JSON arrays of up to four keys,
+with duplicates removed; plural variables override their singular equivalents.
+Local Ollama still works without a key. Key values are not run configuration:
+only selected_key_slot, active_key_slot and per-call slot numbers are retained.
+For each model, 401/403/404/429/5xx try remaining keys before model fallback.
+After all slots fail, Gemini advances a model only if at least one failure was
+404/429/5xx. All-auth failures stop. Invalid output, timeout, connection failures,
+400 errors and safety blocks do not trigger cycling. One request per unique
+model/key pair with a shared overall deadline. No cross-provider switching.
+A configured chain has at most five models and four keys (20 subcalls per turn).
+
+Gemini key pools replay visible text rather than opaque signatures because keys
+may belong to different projects. The native transcript is preserved. Keep key
+order stable across resumes. Ollama keys are sent as Authorization: Bearer headers;
+non-loopback authenticated HTTP is rejected. Doctor validates Gemini pool shape
+without exposing values. Provider keys never reach render/speech children.
+
+[Gemini limits](https://ai.google.dev/gemini-api/docs/rate-limits) apply per project,
+so multiple keys do not imply independent quotas. [Ollama authentication](https://docs.ollama.com/api/authentication)
+documents optional local vs bearer-authenticated cloud requests. No live quota,
+key validity or generation quality claims are established by fixture tests.

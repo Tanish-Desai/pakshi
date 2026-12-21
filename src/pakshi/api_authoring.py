@@ -16,6 +16,24 @@ if __name__ != '__main__':
 GEMINI_FALLBACKS = ('gemini-3.8-flash', 'gemini-3.5-flash-lite', 'gemini-3.1-flash-lite')
 
 
+def api_keys(provider):
+    """Ordered keys live only in memory; plural JSON takes precedence."""
+    name = 'GEMINI_API_KEY' if provider == 'gemini' else 'OLLAMA_API_KEY'
+    if name+'S' in os.environ:
+        try:
+            keys = json.loads(os.environ[name+'S'])
+        except ValueError:
+            raise ValueError(name+'S must be a JSON array of nonempty strings') from None
+        if (not isinstance(keys, list) or not keys or len(keys)>4
+                or any(not isinstance(k,str) or not k.strip() for k in keys)):
+            raise ValueError(name+'S requires one to four nonempty keys')
+    else:
+        keys = [os.environ.get(name)]
+    if provider == 'gemini' and not keys[0]:
+        raise ValueError('set GEMINI_API_KEY or GEMINI_API_KEYS before Gemini authoring')
+    return list(dict.fromkeys(keys))
+
+
 def replay(messages, models, target):
     """Keep native parts on the same model; replay visible text across models."""
     return [message if origin == target or message['role'] == 'user' else
@@ -109,10 +127,16 @@ def generate_api(request, folder, *, provider, base, history_dir, expected_hash=
         user = {'role': 'user', 'content': prompt} if provider == 'ollama' else {'role': 'user', 'parts': [{'text': prompt}]}
         messages = [*saved['messages'], user]
         env = {k:v for k,v in os.environ.items() if k in ('PATH','LANG','SSL_CERT_FILE','SSL_CERT_DIR','HTTPS_PROXY','HTTP_PROXY','NO_PROXY')}
-        if provider == 'gemini':
-            if not os.environ.get('GEMINI_API_KEY'):
-                raise ValueError('set GEMINI_API_KEY before Gemini authoring')
-            env['GEMINI_API_KEY'] = os.environ['GEMINI_API_KEY']
+        keys = api_keys(provider)
+        key_name = 'GEMINI_API_KEY' if provider == 'gemini' else 'OLLAMA_API_KEY'
+        if provider == 'ollama' and any(keys):
+            target = urlsplit(base)
+            if target.scheme != 'https' and target.hostname not in ('localhost','127.0.0.1','::1'):
+                raise ValueError('authenticated remote Ollama requires HTTPS')
+        key_order = list(range(len(keys)))
+        preferred = saved.get('active_key_slot')
+        if preferred in key_order:
+            key_order = [preferred, *[k for k in key_order if k != preferred]]
         candidates = list(dict.fromkeys([request.model, *fallback_models])) if provider == 'gemini' else [request.model]
         active = saved.get('active_model', request.model)
         if active in candidates:
@@ -122,43 +146,66 @@ def generate_api(request, folder, *, provider, base, history_dir, expected_hash=
             raise ValueError('conversation model ledger is inconsistent')
         metadata['calls'] = []
         for index, selected in enumerate(candidates):
-            remaining = request.timeout() - (time.monotonic()-started)
-            if remaining <= 0:
-                raise subprocess.TimeoutExpired('API', request.timeout())
-            transmitted = replay(messages, [*origins, selected], selected) if provider == 'gemini' else messages
-            body = payload(provider, selected, transmitted)
-            save(folder/f'payload-{index+1:02d}.json', body)
-            if index == 0:
-                save(folder/'payload.json', body)
-            endpoint = base.rstrip('/') + '/api/chat' if provider == 'ollama' else (
-                'https://generativelanguage.googleapis.com/v1beta/models/' + quote(selected, safe='') + ':generateContent')
-            work = subprocess.run([sys.executable, str(Path(__file__).resolve()), '--http', endpoint, provider],
-                                  input=json.dumps(body), text=True, capture_output=True, env=env,
-                                  timeout=remaining, check=False)
-            status = None
-            if work.returncode:
-                try:
-                    status = json.loads(work.stderr).get('http_status')
-                except (ValueError, AttributeError):
-                    pass
-            call = {'model': selected, 'http_status': status, 'status': 'failed' if work.returncode else 'received'}
-            metadata['calls'].append(call)
-            save(folder/'calls.json', metadata['calls'])
-            if work.returncode:
-                if (provider == 'gemini' and type(status) is int
-                        and (status in (404, 429) or 500 <= status <= 599)
-                        and index+1 < len(candidates)):
+            statuses = []
+            success = False
+            for key_slot in key_order:
+                remaining = request.timeout() - (time.monotonic()-started)
+                if remaining <= 0:
+                    raise subprocess.TimeoutExpired('API', request.timeout())
+                # Different keys can belong to different projects. Keep only
+                # visible assistant text when a key pool is used; never send
+                # opaque reasoning state from one project to another.
+                origins_for_request = [*origins, selected]
+                if provider == 'gemini' and len(keys)>1:
+                    origins_for_request = [None]*len(messages)
+                transmitted = replay(messages, origins_for_request, selected) if provider == 'gemini' else messages
+                body = payload(provider, selected, transmitted)
+                number = len(metadata['calls'])+1
+                save(folder/f'payload-{number:02d}.json', body)
+                if number == 1:
+                    save(folder/'payload.json', body)
+                endpoint = base.rstrip('/') + '/api/chat' if provider == 'ollama' else (
+                    'https://generativelanguage.googleapis.com/v1beta/models/' + quote(selected, safe='') + ':generateContent')
+                child_env = dict(env)
+                if keys[key_slot]:
+                    child_env[key_name] = keys[key_slot]
+                work = subprocess.run([sys.executable, str(Path(__file__).resolve()), '--http', endpoint, provider],
+                                      input=json.dumps(body), text=True, capture_output=True, env=child_env,
+                                      timeout=remaining, check=False)
+                status = None
+                if work.returncode:
+                    try:
+                        status = json.loads(work.stderr).get('http_status')
+                    except (ValueError, AttributeError):
+                        pass
+                call = {'model': selected, 'key_slot': key_slot, 'http_status': status,
+                        'status': 'failed' if work.returncode else 'received'}
+                metadata['calls'].append(call)
+                save(folder/'calls.json', metadata['calls'])
+                if work.returncode:
+                    rotatable = type(status) is int and (status in (401,403,404,429) or 500<=status<=599)
+                    if not rotatable:
+                        raise RuntimeError('API request failed; key/model chain stopped')
+                    statuses.append(status)
                     continue
-                raise RuntimeError('API request failed (HTTP/auth/network); fallback chain stopped')
-            raw = json.loads(work.stdout)
-            metadata['selected_model'] = selected
-            break
+                raw = json.loads(work.stdout)
+                metadata['selected_model'] = selected
+                metadata['selected_key_slot'] = key_slot
+                success = True
+                break
+            if success:
+                break
+            # Authentication-only failures should not trigger a model downgrade.
+            if not (provider == 'gemini' and index+1 < len(candidates)
+                    and any(code in (404,429) or 500<=code<=599 for code in statuses)):
+                raise RuntimeError('API keys exhausted for this model; chain stopped')
         value, assistant, usage = parse(provider, raw)
         metadata['reported_model'] = raw.get('modelVersion' if provider == 'gemini' else 'model')
         save(folder/'response.json', raw)
         saved['messages'] = [*messages, assistant]
         saved['message_models'] = [*origins, selected, selected]
         saved['active_model'] = selected
+        saved['active_key_slot'] = key_slot
         save(history, saved)
         result.update(value)
         metadata['usage'] = usage
@@ -188,6 +235,8 @@ if __name__ == '__main__':
         headers = {'Content-Type': 'application/json'}
         if sys.argv[3] == 'gemini':
             headers['x-goog-api-key'] = os.environ['GEMINI_API_KEY']
+        elif os.environ.get('OLLAMA_API_KEY'):
+            headers['Authorization'] = 'Bearer ' + os.environ['OLLAMA_API_KEY']
         with build_opener(NoRedirect()).open(Request(sys.argv[2], data=body, headers=headers), timeout=1800) as response:
             data = response.read(32*1024*1024+1)
             if len(data) > 32*1024*1024:

@@ -37,9 +37,13 @@ def doctor(provider='codex'):
             checks[name] = False
     checks.update({name: shutil.which(name) is not None
                    for name in (('codex',) if provider == 'codex' else ()) + ('ffmpeg', 'ffprobe', 'systemctl')})
-    if provider == 'gemini':
-        import os
-        checks['GEMINI_API_KEY_configured'] = bool(os.environ.get('GEMINI_API_KEY'))
+    if provider in ('gemini', 'ollama'):
+        from pakshi.api_authoring import api_keys
+        try:
+            api_keys(provider)
+            checks[provider+'_key_configuration_valid'] = True
+        except ValueError:
+            checks[provider+'_key_configuration_valid'] = False
     try:
         resolve({})
         checks['configured_speech_paths_and_cache'] = True

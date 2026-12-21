@@ -118,3 +118,9 @@ Gemini fallback tests check 404/429/5xx progression, no fallback for authenticat
 network/timeout, malformed or blocked output, working-model preference across
 turns, cross-model visible-text replay and same-model signature preservation.
 The local worker fixture checks redacted HTTP status reporting. No quota used.
+
+Key-pool checks cover key-before-model ordering, successful-slot preference on
+resume, ordered exhaustion, duplicate/invalid pool validation, missing secrets
+in retained artifacts, authenticated Ollama rotation/HTTPS and real fixture-worker
+bearer headers. Existing stop-condition tests protect against cycling on bad
+output, blocked generation, network errors and timeouts. No real keys are used.

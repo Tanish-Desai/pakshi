@@ -148,6 +148,62 @@ class APITests(unittest.TestCase):
                                      history_dir=root/'history',fallback_models=['secondary'])
                 self.assertEqual(out['status'],'failed');http.assert_called_once()
 
+    def test_keys_before_models_and_prefer_successful_slot(self):
+        from dataclasses import replace
+        with tempfile.TemporaryDirectory() as d:
+            root=Path(d);req=Request('one','storyboard','task','data','primary',persist_session=True,session_directory=d)
+            calls=[]
+            def http(command, **kw):
+                calls.append((command[3],kw['env']['GEMINI_API_KEY']))
+                if len(calls)==1:
+                    return subprocess.CompletedProcess(command,1,'',json.dumps({'http_status':429}))
+                return subprocess.CompletedProcess(command,0,json.dumps(response('gemini')),'')
+            with patch.dict(os.environ,{'GEMINI_API_KEYS':'["synthetic-a","synthetic-b"]'},clear=True), \
+                 patch('pakshi.api_authoring.subprocess.run',side_effect=http):
+                first=generate_api(req,root/'one',provider='gemini',base='http://localhost',history_dir=root/'history',fallback_models=['secondary'])
+                second=generate_api(replace(req,session_id=first['metadata']['thread_id']),root/'two',provider='gemini',base='http://localhost',history_dir=root/'history',fallback_models=['secondary'])
+            self.assertEqual(first['status'],'completed');self.assertEqual(second['status'],'completed')
+            self.assertEqual([key for _,key in calls],['synthetic-a','synthetic-b','synthetic-b'])
+            self.assertTrue(all('/primary:' in url for url,_ in calls))
+            self.assertEqual(first['metadata']['selected_key_slot'],1)
+            for file in root.rglob('*.json'):
+                self.assertNotIn('synthetic-a',file.read_text());self.assertNotIn('synthetic-b',file.read_text())
+
+    def test_key_exhaustion_precedes_model_change(self):
+        with tempfile.TemporaryDirectory() as d:
+            root=Path(d);req=Request('one','storyboard','task','data','primary',persist_session=True,session_directory=d)
+            calls=[]
+            def http(command, **kw):
+                calls.append((command[3],kw['env']['GEMINI_API_KEY']))
+                if len(calls)<4:
+                    return subprocess.CompletedProcess(command,1,'',json.dumps({'http_status':404}))
+                return subprocess.CompletedProcess(command,0,json.dumps(response('gemini')),'')
+            with patch.dict(os.environ,{'GEMINI_API_KEYS':'["a","b"]'},clear=True), \
+                 patch('pakshi.api_authoring.subprocess.run',side_effect=http):
+                result=generate_api(req,root/'one',provider='gemini',base='http://localhost',history_dir=root/'history',fallback_models=['secondary'])
+            self.assertEqual(result['status'],'completed')
+            self.assertEqual([key for _,key in calls],['a','b','a','b'])
+            self.assertIn('/primary:',calls[1][0]);self.assertIn('/secondary:',calls[2][0])
+
+    def test_key_pool_validation_and_ollama_auth_rotation(self):
+        from pakshi.api_authoring import api_keys
+        for value in ('[]','not-json','[""]','[1]','["a","b","c","d","e"]'):
+            with patch.dict(os.environ,{'GEMINI_API_KEYS':value},clear=True):
+                with self.assertRaises(ValueError):api_keys('gemini')
+        with patch.dict(os.environ,{'GEMINI_API_KEYS':'["a","a","b"]'},clear=True):
+            self.assertEqual(api_keys('gemini'),['a','b'])
+        with tempfile.TemporaryDirectory() as d, patch.dict(os.environ,{'OLLAMA_API_KEYS':'["a","b"]'},clear=True):
+            root=Path(d);req=Request('one','storyboard','task','data','local',persist_session=True,session_directory=d)
+            replies=[subprocess.CompletedProcess([],1,'',json.dumps({'http_status':401})),
+                     subprocess.CompletedProcess([],0,json.dumps(response('ollama')),'')]
+            with patch('pakshi.api_authoring.subprocess.run',side_effect=replies) as http:
+                result=generate_api(req,root/'one',provider='ollama',base='https://example.test',history_dir=root/'history')
+            self.assertEqual(result['status'],'completed')
+            self.assertEqual([c.kwargs['env']['OLLAMA_API_KEY'] for c in http.call_args_list],['a','b'])
+            with patch('pakshi.api_authoring.subprocess.run') as http:
+                result=generate_api(req,root/'insecure',provider='ollama',base='http://example.test',history_dir=root/'history')
+                self.assertEqual(result['status'],'failed');http.assert_not_called()
+
     def test_http_worker_with_local_fixture_server(self):
         from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
         import threading
@@ -159,7 +215,7 @@ class APITests(unittest.TestCase):
                 if self.path == '/status':
                     self.send_response(429);self.end_headers();self.wfile.write(b'secret error body');return
                 received.append((self.headers.get('x-goog-api-key'),
-                                 json.loads(self.rfile.read(int(self.headers['Content-Length'])))))
+                                 json.loads(self.rfile.read(int(self.headers['Content-Length']))), self.headers.get('Authorization')))
                 self.send_response(200); self.end_headers()
                 self.wfile.write(json.dumps({'ok':True}).encode())
             def log_message(self, *args): pass
@@ -167,7 +223,7 @@ class APITests(unittest.TestCase):
         thread = threading.Thread(target=server.serve_forever,daemon=True);thread.start()
         try:
             for provider in ('ollama','gemini'):
-                env = {**os.environ, 'GEMINI_API_KEY':'synthetic-key'}
+                env = {**os.environ, 'GEMINI_API_KEY':'synthetic-key', 'OLLAMA_API_KEY':'synthetic-ollama'}
                 proc = subprocess.run([sys.executable,str(Path(api.__file__).resolve()),'--http',
                          f'http://127.0.0.1:{server.server_port}/api/chat',provider],
                          input='{"test":true}',capture_output=True,text=True,env=env,timeout=10)
@@ -178,6 +234,7 @@ class APITests(unittest.TestCase):
                        input='{}',capture_output=True,text=True,env=env,timeout=10)
             self.assertEqual(json.loads(error.stderr), {'http_status':429})
             self.assertNotIn('secret error body', error.stdout+error.stderr)
+            self.assertEqual(received[0][2],'Bearer synthetic-ollama')
             self.assertIsNone(received[0][0])
             self.assertEqual(received[1][0],'synthetic-key')
         finally:

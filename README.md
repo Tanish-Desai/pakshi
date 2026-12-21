@@ -94,6 +94,37 @@ establish that its renders match the Codex trials.
 Tests cover fixture HTTP and synthetic provider responses; no paid API or local
 model inference has been run to certify a particular Gemini/Ollama model.
 
+### API key pools
+
+Set `GEMINI_API_KEYS` to a JSON array of keys in your launching environment to
+use key cycling. It takes precedence over the single `GEMINI_API_KEY`.
+For authenticated Ollama endpoints, use `OLLAMA_API_KEYS` or `OLLAMA_API_KEY`;
+ordinary local Ollama needs neither. Load real keys privately with a secret manager
+or private shell input, not committed files or command-line arguments. Array shape:
+
+```text
+["FIRST_KEY", "SECOND_KEY"]
+```
+
+Up to four nonempty keys are accepted; duplicates are removed. For the current
+model, try each key before considering a Gemini model fallback. HTTP 401/403,
+404, 429 and 5xx can advance the key slot. Authentication-only exhaustion stops
+rather than downgrading models. Each model/key pair gets one call within the
+same turn deadline; there are no looping retries. A successful key slot is
+preferred on the next turn. Keep pool order stable while resuming a conversation.
+
+Run files record only zero-based key slots, never key values. Keys are read fresh
+from the environment and passed only to their provider's HTTP worker; API doctor
+validates the configured pool without displaying it. Authenticated remote Ollama
+requires HTTPS (HTTP is allowed only for loopback testing/local servers).
+With multiple Gemini keys, replay visible text across turns without opaque
+reasoning/signature metadata that may belong to another project. Original history
+remains retained. Codex continues to use its CLI-managed authentication.
+
+Gemini rate limits are [per project, not per key](https://ai.google.dev/gemini-api/docs/rate-limits).
+Changing keys on one project does not increase its quota. Failed API calls may
+have unknown usage; key/model cycling does not guarantee free execution.
+
 ### Gemini fallbacks for free-tier use
 
 Keep the primary explicit; `--model gemini-3.8-flash` is the recommended starting
@@ -106,10 +137,11 @@ and choosing these IDs does not disable billing on a paid project.
 
 Use repeated `--fallback-model MODEL` flags to replace the list, or
 `--no-fallbacks` to disable it. Flags apply only at start and only to Gemini.
-Each unique model is tried once on HTTP 404/429/5xx, sharing the original turn's
-wall-clock deadline. No retry/sleep loop is added. Authentication errors,
-malformed/truncated/safety-blocked responses, timeouts and connection failures
-stop normally. Exhausting the list pauses for review; it does not reset budgets.
+Each unique model/key pair is tried once, exhausting key slots before a model
+switch on HTTP 404/429/5xx, sharing the original turn's
+wall-clock deadline. No retry/sleep loop is added. Authentication errors try other keys on the same model; authentication-only
+exhaustion, malformed/truncated/safety-blocked responses, timeouts and connection
+failures stop normally. Exhausting the list pauses for review; it does not reset budgets.
 After success, the working model is preferred on later turns.
 
 A cross-model switch replays visible conversation text without another model's
