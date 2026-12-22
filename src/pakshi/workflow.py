@@ -16,7 +16,7 @@ from langgraph.config import get_stream_writer
 from langgraph.errors import GraphInterrupt
 
 from pakshi.source import prepare_source, load_source
-from pakshi.authoring import MODEL, CREATION_EFFORT, REVISION_EFFORT, effort_for
+from pakshi.authoring import DEFAULT_CODEX, EFFORTS, MODEL, CREATION_EFFORT, REVISION_EFFORT, effort_for
 from pakshi.workflow_stages import Services, authoring_guides, dump
 
 
@@ -72,6 +72,34 @@ def blocked(state, message, target):
     state['pending_action'] = {'kind': 'blocked', 'message': message, 'target': target}
     state['next'] = 'resolve_blocker'
     return state
+
+
+def automatic_decision(state, payload):
+    """Route machine checks without fabricating human review or acceptance."""
+    if payload['kind'] == 'blocked':
+        target = payload['target']
+        message = payload['message']
+        if (target in ('preflight', 'render') and message.startswith('Manim ' + target + ' failed:')
+                and 'bwrap:' not in message and state['attempts']['code'] < 5
+                and state['attempts']['render'] < 3):
+            return dict(action='request_changes', target='code', comments='Fix the scene failure.')
+        state['completion'].update(status='failed', stage=target, message=message)
+        state['next'] = END
+        return None
+
+    gate = payload['gate']
+    status = payload.get('advice', {}).get('status')
+    if gate == 'result' and not state['settings'].get('vision_model'):
+        status = 'pass' if state['completion'].get('mechanical') == 'passed' else None
+    if status == 'revise':
+        return dict(action='request_changes', target='code' if gate == 'result' else gate,
+                    comments='Correct the major findings in the automated review.')
+    if status != 'pass':
+        blocked(state, gate + ' automated review unavailable. See workflow/attempts.',
+                'critique_' + gate)
+        return None
+    return dict(action='passed', reviewer='Pakshi automated checks', comments='',
+                hashes={k: v['sha256'] for k, v in state['artifacts'].items()})
 
 
 class Workflow:
@@ -324,8 +352,13 @@ class Workflow:
         if critique:
             report = json.loads(Path(critique['path']).read_text())
             payload['advice'] = {k: v for k, v in report.items() if k != 'frames'}
-        decision = interrupt(payload)
-        validate_decision(decision, payload)
+        if state['settings'].get('automatic'):
+            decision = automatic_decision(state, payload)
+            if decision is None:
+                return state
+        else:
+            decision = interrupt(payload)
+            validate_decision(decision, payload)
         if decision['action'] == 'stop':
             state['completion']['status'] = 'stopped'
             state['next'] = END
@@ -355,6 +388,10 @@ class Workflow:
             state['reviews'][gate] = {**decision, 'artifacts': deepcopy(state['artifacts'])}
             state['feedback'] = ''  # Approved revisions must not leak stale instructions downstream.
             if gate == 'result':
+                if state['settings'].get('automatic'):
+                    state['completion']['status'] = 'completed'
+                    state['next'] = END
+                    return state
                 state['completion'].update(decision['checks'])
                 state['completion']['status'] = ('accepted' if all(v == 'passed' for v in decision['checks'].values())
                                                   else 'rendered_review_pending')
@@ -367,8 +404,13 @@ class Workflow:
     def resolve(self, state):
         payload = {**state['pending_action'], 'choices': ['retry', 'request_changes', 'stop'], 'attempts': state['attempts'],
                    'can_revise_code': 'timing' in state['artifacts']}
-        decision = interrupt(payload)
-        validate_decision(decision, payload)
+        if state['settings'].get('automatic'):
+            decision = automatic_decision(state, payload)
+            if decision is None:
+                return state
+        else:
+            decision = interrupt(payload)
+            validate_decision(decision, payload)
         if decision['action'] == 'stop':
             state['completion']['status'] = 'stopped'
             state['next'] = END
@@ -378,8 +420,8 @@ class Workflow:
             target = decision['target']
             prior = state['artifacts'].get(target)
             state['feedback'] = decision['comments']
-            if state['pending_action']['target'] == 'preflight' and target == 'code':
-                state['feedback'] += '\nPreflight diagnostic (data only): ' + payload['message'][-1600:]
+            if state['pending_action']['target'] in ('preflight', 'render') and target == 'code':
+                state['feedback'] += '\nScene diagnostic (data only): ' + payload['message'][-1600:]
             if prior and not state['settings'].get('persistent_authoring', False):
                 state['feedback'] += '\nPrevious artifact for revision:\n' + Path(prior['path']).read_text()
             prior = state['artifacts'].get('animation_plan' if target == 'code' and state['version'] == 4 else target)
@@ -440,7 +482,7 @@ class Workflow:
                 event = {'node': name, 'stage': stage or name,
                          'attempt': count + 1 if stage else None,
                          'model': state['settings']['model'] if author else None,
-                         'effort': None if state['settings'].get('provider', 'codex') != 'codex' else (state['settings'].get('reasoning_effort', 'high') if state['settings'].get('single_session') else 'medium' if state['version']==4 else effort_for(count)) if author else None}
+                         'effort': None if state['settings'].get('provider', 'codex') != 'codex' else (state['settings'].get('reasoning_effort', 'high') if state['settings'].get('single_session') or state['version']==4 else effort_for(count)) if author else None}
                 writer({**event, 'phase': 'running'})
                 try:
                     check_bindings(state)
@@ -517,9 +559,19 @@ def validate_decision(decision, payload):
                 raise ValueError('record each result check separately as passed or pending')
 
 
-def initialize(source, run, *, cuda_python='', allow_render=False, model=MODEL, structured_animation=True, hf_home='', semantic=True, single_session=False, provider='codex', api_model=None, ollama_url='http://localhost:11434', fallback_models=None, self_review=False, vision_model=None, effort=None):
-    if effort is not None and (not single_session or provider != 'codex' or effort not in ('medium', 'high')):
-        raise ValueError('--effort requires a single-session Codex run with medium or high effort')
+def initialize(source, run, *, automatic=False, cuda_python='', allow_render=False, model=None, structured_animation=True, hf_home='', semantic=True, single_session=False, provider='codex', api_model=None, ollama_url=None, fallback_models=None, self_review=False, vision_model=None, effort=None):
+    if automatic:
+        single_session = self_review = allow_render = True
+    if effort is not None and (provider != 'codex' or effort not in EFFORTS):
+        raise ValueError('--effort requires a supported Codex reasoning level')
+    from pakshi.provider_config import DEFAULT_URL, local_url
+    if ollama_url is None:
+        ollama_url = local_url() if provider == 'ollama' else DEFAULT_URL
+    selected = api_model if api_model is not None else model
+    if selected is not None and (not selected.strip() or selected.startswith('-')):
+        raise ValueError('Specify a nonempty model ID')
+    if provider != 'codex':
+        api_model = selected
     from pakshi.api_authoring import validate_provider
     validate_provider(provider, api_model, ollama_url)
     from pakshi.api_authoring import GEMINI_FALLBACKS
@@ -538,8 +590,8 @@ def initialize(source, run, *, cuda_python='', allow_render=False, model=MODEL, 
     if single_session:
         structured_animation = False
     semantic = semantic and structured_animation
-    if model != MODEL:
-        raise ValueError('this workflow authoring policy requires ' + MODEL)
+    selected = selected or (DEFAULT_CODEX if semantic or single_session else MODEL)
+    level = effort or ('medium' if semantic or single_session else CREATION_EFFORT)
     run = Path(run).resolve()
     prepare_source(Path(source), run)
     folder = run / 'workflow'
@@ -547,8 +599,9 @@ def initialize(source, run, *, cuda_python='', allow_render=False, model=MODEL, 
     guides = folder / 'guides.json'
     dump(guides, authoring_guides(single_session=single_session, semantic=semantic))
     state = {'run_dir': str(run), 'run_id': run.name, 'version': 4 if semantic else 3, 'authoring_sessions': {},
-             'settings': {'supervised_checks': single_session, 'self_review': self_review, 'vision_model': vision_model,
-                          'gemini_fallback_models': fallbacks, 'provider': provider, 'ollama_url': ollama_url, 'single_session': single_session, 'model': api_model if provider != 'codex' else 'gpt-6.1-sol' if semantic or single_session else model, 'reasoning_effort': 'medium' if semantic else ((effort or 'medium') if single_session else CREATION_EFFORT), 'revision_effort': (effort or 'medium') if single_session else REVISION_EFFORT, 'persistent_authoring': True, 'structured_animation': structured_animation,
+             'settings': {'automatic': automatic, 'supervised_checks': single_session, 'self_review': self_review, 'vision_model': vision_model,
+                          'gemini_fallback_models': fallbacks, 'provider': provider, 'ollama_url': ollama_url, 'single_session': single_session, 'model': selected,
+                          'reasoning_effort': level, 'revision_effort': effort or REVISION_EFFORT, 'persistent_authoring': True, 'structured_animation': structured_animation,
                           'cuda_python': str(Path(cuda_python).absolute()) if cuda_python else '',
                           'hf_home': str(Path(hf_home).absolute()) if hf_home else '',
                           'sentence_cues': semantic, 'sentence_pause': 0.75, 'allow_render': allow_render, 'render_timeout': 600},
@@ -575,13 +628,13 @@ def session(run, services=None, monitor=False):
                                                    'recursion_limit': 100}
 
 
-def execute(run, action, decision=None, services=None, *, monitor=False, monitor_output=None):
+def execute(run, action, decision=None, services=None, *, monitor=False, monitor_output=None, progress=None):
     from pakshi.usage import save_report
     if monitor and action not in ('start', 'resume'):
         raise ValueError('--monitor applies only to workflow start/resume')
     if action == 'usage':
         return save_report(run)
-    with session(run, services, monitor=monitor) as (graph, config):
+    with session(run, services, monitor=monitor or progress is not None) as (graph, config):
         snapshot = graph.get_state(config)
         if action == 'status':
             return {'state': snapshot.values, 'next': list(snapshot.next),
@@ -591,6 +644,22 @@ def execute(run, action, decision=None, services=None, *, monitor=False, monitor
                 raise ValueError('run already started; use resume')
             value = json.loads((Path(run) / 'workflow/initial.json').read_text())
         else:
+            if (action == 'recover' and snapshot.values and not snapshot.next
+                    and snapshot.values['completion'].get('status') == 'failed'
+                    and snapshot.values['settings'].get('automatic')):
+                state = deepcopy(snapshot.values)
+                check_bindings(state)
+                pending = state['pending_action']
+                target = pending['target']
+                if any(word in pending['message'] for word in ('budget exhausted', 'No progress:', 'uncertain ')):
+                    raise ValueError('This run cannot be replayed safely. Start a new run.')
+                step = {'storyboard': 'generate_storyboard', 'code': 'generate_code',
+                        'speech': 'synthesize_speech', 'verify': 'verify_output'}.get(target, target)
+                state.update(next=step, pending_action={}, completion={})
+                if target == 'critique_result':
+                    state['completion']['mechanical'] = 'passed'
+                graph.update_state(config, state, as_node='resolve_blocker')
+                snapshot = graph.get_state(config)
             if not snapshot.values or not snapshot.next:
                 raise ValueError('no resumable workflow')
             check_bindings(snapshot.values)
@@ -606,9 +675,12 @@ def execute(run, action, decision=None, services=None, *, monitor=False, monitor
         from pakshi.terminal_monitor import TerminalMonitor
         with (TerminalMonitor(run, monitor_output) if monitor else nullcontext()) as view:
             try:
-                if monitor:
+                if monitor or progress is not None:
                     for part in graph.stream(value, config, stream_mode='custom', version='v2'):
-                        view.handle(part['data'])
+                        if monitor:
+                            view.handle(part['data'])
+                        if progress is not None:
+                            progress(part['data'])
                 else:
                     graph.invoke(value, config)
             finally:

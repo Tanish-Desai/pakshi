@@ -15,6 +15,8 @@ import tempfile
 import time
 
 
+from pakshi.authoring import EFFORTS
+
 SCHEMA = {
     'type': 'object', 'additionalProperties': False,
     'properties': {
@@ -53,7 +55,7 @@ class Request:
                 raise ValueError(f'{name} must be a nonempty string')
         if not isinstance(self.context, str) or not isinstance(self.stage, str) or self.stage not in DEFAULT_TIMEOUTS:
             raise ValueError('invalid context or stage')
-        if self.reasoning_effort not in ('low', 'medium', 'high', 'xhigh'):
+        if self.reasoning_effort not in EFFORTS:
             raise ValueError('unsupported reasoning effort')
         if self.session_id is not None:
             uuid.UUID(self.session_id)

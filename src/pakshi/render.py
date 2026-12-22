@@ -31,9 +31,9 @@ def _new_log(run_dir: Path) -> tuple[Path, Path]:
         number += 1
 
 
-def render_run(run_dir: Path, *, code_reviewed: bool = False, timeout: int = 300, plan_format: str | None = None, speech_timing: Path | None = None) -> Path:
+def render_run(run_dir: Path, *, code_reviewed: bool = False, isolated: bool = False, timeout: int = 300, plan_format: str | None = None, speech_timing: Path | None = None) -> Path:
     """Check inputs and render the fixed scene, retaining each attempt's output."""
-    if not code_reviewed:
+    if not (code_reviewed or isolated):
         raise ValueError("inspect scenes.py before execution, then pass --code-reviewed")
     if type(timeout) is not int or timeout <= 0:
         raise ValueError("timeout must be a positive number of seconds")
@@ -74,7 +74,9 @@ def render_run(run_dir: Path, *, code_reviewed: bool = False, timeout: int = 300
     try:
         with tempfile.TemporaryDirectory(prefix="pakshi-render-") as folder:
             # No inherited API keys, cloud credentials, PYTHONPATH, or user config.
-            # Reviewed code still has normal filesystem/network access as this user.
+            if isolated:
+                from pakshi.isolation import scene_command, check_outputs
+                command = scene_command(code, media / 'frames')
             environment = {
                 "PATH": os.pathsep.join([str(Path(sys.executable).parent), os.defpath]),
                 "HOME": folder, "XDG_CONFIG_HOME": folder, "XDG_CACHE_HOME": folder,
@@ -82,7 +84,7 @@ def render_run(run_dir: Path, *, code_reviewed: bool = False, timeout: int = 300
             }
             with log.open("w", encoding="utf-8") as output:
                 output.write(f"Plan format: {selected_format}\n")
-                output.write(f"Entry scene: {ENTRY_SCENE}\nCode review acknowledged: yes\n")
+                output.write(f"Entry scene: {ENTRY_SCENE}\nIsolated: {isolated}, code review acknowledged: {code_reviewed}\n")
                 output.flush()
                 def execute(command, stage):
                     output.write(f"Stage: {stage}\nCommand: {json.dumps(command)}\n")
@@ -101,7 +103,10 @@ def render_run(run_dir: Path, *, code_reviewed: bool = False, timeout: int = 300
                          "-i", "color=c=black:s=854x480:r=15", "-t", "1",
                          *options, "-f", "null", "-"], "NVENC preflight (no CPU fallback)")
                 execute(command, "Manim PNG render")
-                sequences = list(media.glob("images/**/MainScene"))
+                if isolated:
+                    check_outputs(media / 'frames')
+                base = media / 'frames' if isolated else media
+                sequences = list(base.glob("images/**/MainScene"))
                 sequences = [path for path in sequences if path.is_dir() and list(path.glob("*.png"))]
                 if len(sequences) != 1:
                     raise ValueError("Manim did not produce one PNG sequence")

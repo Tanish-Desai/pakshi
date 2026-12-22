@@ -1,7 +1,8 @@
 # Local LangGraph workflow
 
-The sequential graph uses the Codex CLI adapter for storyboard and [visual direction](direction.md) authoring. Python compiles
-the direction into timed Manim scenes. LangGraph saves progress in a local SQLite database.
+The default [single-session workflow](#single-session-mode) uses one author for the storyboard and Manim Python.
+The experimental semantic workflow instead compiles [visual direction](direction.md) into scenes.
+LangGraph saves progress in a local SQLite database.
 There is no web service, agent delegation or LangChain agent integration.
 
 Installed/tested workflow versions: `langgraph==1.3.2` and
@@ -19,6 +20,37 @@ both authors. Visual revisions replace affected beats against the previous
 SHA-256. Storyboard repairs use exact text replacements. Unchanged speech
 survives visual edits. Repeated validation errors pause for investigation. Older descriptions
 of Luna and model-generated Python below apply to earlier runs.
+
+## Automatic generation
+
+The terminal app and `generate` share the single-session graph. New automatic
+runs save their execution policy with the checkpoint. Manual `workflow start`
+and existing supervised runs keep the decision format described below.
+
+Pakshi checks the source and setup before the first request. Storyboard and
+code critiques are mandatory. Major findings request targeted changes, as do
+repairable scene failures. Code revisions reuse measured narration. Optional
+`--vision-model TAG` adds local frame review. Missing required critiques,
+exhausted budgets, repeated invalid changes and infrastructure failures end
+the run. The limits are three storyboard drafts, five code drafts and three
+render attempts. Provider recovery has its own limits. Automatic completion
+records mechanical checks, never human acceptance.
+
+`history` lists automatic projects under `runs/`. `resume NAME` or
+`resume PATH` retries a failed stage after its cause is fixed. It preserves
+attempt counts. An uncertain operation or exhausted budget cannot be retried
+this way. Start a fresh run in those cases. Inspect `workflow/progress.json`,
+`workflow/usage.json` and `workflow/attempts/` for details.
+
+The Linux runner probes Bubblewrap before authoring. Both Manim stages run
+inside the existing memory guards and private namespaces with an empty initial
+environment. Read-only mounts provide system dependencies, virtual environment
+libraries, Pakshi runtime, icons and scene code. Temporary storage is private.
+Only the full render has a writable host frame directory. Pakshi rejects links
+and special files there before FFmpeg reads frames. FFmpeg runs outside the
+scene namespace for hardware encoding. Isolation failure stops generation.
+This setup assumes trusted local dependencies and a private workstation.
+It does not bound disk consumption or provide a multi-user hosting service.
 
 ## Single-session mode
 
@@ -149,8 +181,10 @@ on the same run; each run has its own SQLite database/thread.
 ## Stages and review decisions
 
 Source snapshot → generate storyboard → validate/extract script → **review** →
-guarded CUDA speech → visual direction → guarded layout and timing → Python entry point → static checks → **review** → guarded
+guarded CUDA speech → Manim Python → static checks → **review** → guarded
 render → guarded mechanical verification/samples → **result review**.
+
+In semantic mode, visual direction, layout and timing checks precede Python generation.
 
 The source snapshot is prepared before the first graph checkpoint; the graph's
 source node verifies it. Planning/code prompts and relevant guides are copied
@@ -481,7 +515,7 @@ quality or billing checks. The zero-token smoke test remains offline.
 
 ### Gemini fallback policy
 
-See [Gemini free-tier setup](../README.md#gemini-fallbacks-for-free-tier-use).
+See [Gemini free-tier setup](providers.md#gemini-fallbacks-for-free-tier-use).
 Default new-run candidates after the explicit primary are gemini-3.8-flash,
 gemini-3.5-flash-lite and gemini-3.1-flash-lite; duplicates skipped. Selection
 is saved at initialization, not recomputed on resume. Older runs remain unchanged.

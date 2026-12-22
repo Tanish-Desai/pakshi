@@ -102,7 +102,7 @@ class Services:
                      'normal effects and minimum hold, calls timeline.end() while title is visible, '
                      'then fades for 0.6 s and pauses for 0.4 s within the one-second gap. '
                      'Do not call end twice for that beat. All other beats use begin/end normally. '
-                     'User storyboard/script approval is recorded; audio pronunciation/playback '
+                     'The storyboard passed the configured workflow checks; audio pronunciation/playback '
                      'has not been reviewed and is not required to write candidate code. '
                      'Never read audio files or generate speech in scene code.')
         if stage == 'animation_plan' and not semantic:
@@ -195,7 +195,7 @@ class Services:
             inputs = {key: value for key, value in inputs.items()
                       if reviewing or key in ('base', 'current', 'repair_feedback') or hashes[key] != previous['context_hashes'].get(key)
                       or (source_repair and key in ('source', 'source_metadata'))}
-        effort = state['settings'].get('reasoning_effort', 'high') if single_session else 'medium' if semantic else effort_for(state['attempts'][stage])
+        effort = state['settings'].get('reasoning_effort', 'high') if single_session or semantic else effort_for(state['attempts'][stage])
         if previous:
             instructions = ('Continue this authoring session. Return the requested artifact in the same '
                             'JSON envelope (status, artifact, issues). Use the supplied changed context '
@@ -292,6 +292,10 @@ class Services:
             resolved = folder / ('resolved-' + resources.name + '.json')
             command.append(str(resolved))
         try:
+            if state['settings'].get('automatic'):
+                from pakshi.isolation import scene_command
+                command = ['/usr/bin/timeout', str(state['settings']['render_timeout']),
+                           *scene_command(refs['code']['path'])]
             status = run_stage(command, resources, memory_mib=STAGE_MEMORY_MIB['preflight'], reserve_mib=3072)
         except (OSError, ValueError, subprocess.SubprocessError) as error:
             raise RuntimeError('geometry resource guard blocked: ' + str(error)) from error
@@ -346,13 +350,20 @@ class Services:
                        *module_command(sys.executable, 'pakshi.render_frames'), 'render', '-ql',
                        '-s', '--dry_run', '--disable_caching', '--progress_bar', 'none',
                        '--media_dir', home + '/media', refs['code']['path'], 'MainScene']
+            if state['settings'].get('automatic'):
+                from pakshi.isolation import scene_command
+                command = ['/usr/bin/timeout', str(state['settings']['render_timeout']),
+                           *scene_command(refs['code']['path'])]
             status = run_stage(command, resources, memory_mib=STAGE_MEMORY_MIB['preflight'], reserve_mib=3072)
         log = resources / 'process.log'
         text = log.read_text()
         if status:
             raise ValueError('Manim preflight failed: ' + text[-1400:])
-        check_speech_log(text, timing)
-        check_log(text)
+        try:
+            check_speech_log(text, timing)
+            check_log(text)
+        except ValueError as error:
+            raise ValueError('Manim preflight failed: ' + str(error)) from error
         return log
 
     def heavy(self, state, stage, attempt):
@@ -385,6 +396,8 @@ class Services:
             command = module_command(sys.executable, 'pakshi') + ['render', str(run), '--plan-format', 'storyboard',
                        '--speech-timing', state['artifacts']['timing']['path'], '--code-reviewed',
                        '--timeout', str(settings['render_timeout'])]
+            if settings.get('automatic'):
+                command[command.index('--code-reviewed')] = '--isolated'
             memory = STAGE_MEMORY_MIB['render']
             expected = None
         else:
@@ -395,6 +408,11 @@ class Services:
                 command.append('--visual-samples')
             memory = STAGE_MEMORY_MIB['verification']
         status = run_stage(command, attempt / 'resources', memory_mib=memory, reserve_mib=3072)
+        if status and stage == 'render' and settings.get('automatic'):
+            detail = (attempt / 'resources/process.log').read_text(errors='replace')
+            if 'Manim PNG render exited with code' in detail:
+                log = (run / 'render.log').read_text(errors='replace')
+                raise ValueError('Manim render failed: ' + log[-1400:])
         if status:
             raise ValueError(f'{stage} failed; see {attempt / "resources/process.log"}')
         if stage == 'render':

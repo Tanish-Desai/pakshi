@@ -1,4 +1,6 @@
 """Current user-selected policy for all future workflow authoring calls."""
+DEFAULT_CODEX = 'gpt-6.1-sol'
+EFFORTS = ('none', 'minimal', 'low', 'medium', 'high', 'xhigh', 'max', 'ultra', 'persistent')
 MODEL = 'gpt-6-luna'
 CREATION_EFFORT = 'high'
 REVISION_EFFORT = 'medium'

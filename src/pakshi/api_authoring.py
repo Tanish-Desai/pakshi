@@ -19,8 +19,16 @@ GEMINI_FALLBACKS = ('gemini-3.8-flash', 'gemini-3.5-flash-lite', 'gemini-3.1-fla
 
 
 def api_keys(provider):
-    """Ordered keys live only in memory; plural JSON takes precedence."""
+    """Read private settings first, then plural or single environment keys."""
     name = 'GEMINI_API_KEY' if provider == 'gemini' else 'OLLAMA_API_KEY'
+    if provider == 'gemini':
+        from pakshi.provider_config import read_setting
+        saved = read_setting('gemini.json')
+        if saved is not None:
+            if (not isinstance(saved, list) or not 1 <= len(saved) <= 5 or
+                    any(not isinstance(key, str) or not key.strip() for key in saved)):
+                raise ValueError('Invalid saved Gemini keys')
+            return list(dict.fromkeys(saved))
     if name+'S' in os.environ:
         try:
             keys = json.loads(os.environ[name+'S'])
