@@ -46,3 +46,16 @@ pip-wheel-metadata/
 
 # Private working notes
 /personal_notes.md
+
+# Private development plans, instructions and trial reports
+AGENTS.md
+SUGGESTIONS.md
+*WORKPLAN*.md
+/docs/dynamodb-streams-run-experience.md
+/docs/explanation-benchmark.md
+/docs/explanation-inputs.sha256
+/docs/explanation-quality.md
+/docs/sol-baseline.md
+/docs/sol-high-single-session.md
+/docs/sol-medium-explanation-baseline.md
+/docs/v1-readiness.md

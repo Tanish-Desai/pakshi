@@ -463,7 +463,6 @@ normal configuration/recovery path.
 
 ## Sol Medium explanation trials
 
-The [workplan](../EXPLANATION_QUALITY_WORKPLAN.md) and [trial report](sol-medium-explanation-baseline.md) cover the seven runs.
 New semantic runs snapshot [the compact guide](../prompts/explain.txt) and
 require sentence numbers on direction states. A visual repair returns a base
 digest and a mapping of changed beat IDs to replacement lists in `beats`.

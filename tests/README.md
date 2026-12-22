@@ -77,7 +77,7 @@ and mocked services; real offline prerequisite checks are separate runtime evide
 
 The explanation tests cover sentence offsets and ordering, repeated cues,
 legacy timing, static holds, grouped labels, repair scope, reviewer checks
-and compact requests. Use the [evaluation key](../docs/explanation-benchmark.md)
+and compact requests. Use a separate evaluation key
 for review only. The test suite does not assess student learning.
 
 Single-session mode checks cover one shared author identity across storyboard/code

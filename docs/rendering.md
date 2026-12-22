@@ -96,8 +96,8 @@ the installed project package and its `pakshi.presentation` API; retain helper
 versions with review records. Use Text rather than Tex/MathTex.
 
 This is not a sandbox: code still has this user's filesystem and network access.
-Do not use it for unreviewed code, unattended jobs, or a shared service. Stronger
-isolation remains S-009 in SUGGESTIONS.md.
+Do not use it for unreviewed code, unattended jobs, or a shared service. Automatic runs use the isolation described in
+[the workflow guide](workflow.md#automatic-generation).
 
 See `examples/workflow_setup/` for an explicitly hand-authored setup sample and
 its verification record. Version 2 planning has a source-reviewed RDS example;

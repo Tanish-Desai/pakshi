@@ -204,6 +204,5 @@ before final acceptance. Completed runs cannot currently be reopened for edits.
 
 - [Workflow and recovery](docs/workflow.md#single-session-mode) · [Provider settings and visual review](docs/providers.md)
 - [Storyboard format](docs/storyboard.md) · [Narration and subtitles](docs/narration.md) · [Rendering](docs/rendering.md)
-- [Workplan and trial records](WORKPLAN.md) · [Deferred improvements](SUGGESTIONS.md)
 
 Pakshi is released under the [MIT License](LICENSE).
