@@ -195,7 +195,7 @@ class Services:
             inputs = {key: value for key, value in inputs.items()
                       if reviewing or key in ('base', 'current', 'repair_feedback') or hashes[key] != previous['context_hashes'].get(key)
                       or (source_repair and key in ('source', 'source_metadata'))}
-        effort = 'high' if single_session else 'medium' if semantic else effort_for(state['attempts'][stage])
+        effort = state['settings'].get('reasoning_effort', 'high') if single_session else 'medium' if semantic else effort_for(state['attempts'][stage])
         if previous:
             instructions = ('Continue this authoring session. Return the requested artifact in the same '
                             'JSON envelope (status, artifact, issues). Use the supplied changed context '
@@ -275,7 +275,7 @@ class Services:
         dump(run / 'narration-script.json', script)
 
     def check_plan(self, state, plan, segments):
-        from pakshi.resources import run_stage
+        from pakshi.resources import run_stage, STAGE_MEMORY_MIB
         if state['settings'].get('sentence_cues') and isinstance(plan, dict):
             for s in segments[1:]:
                 states = plan.get(s['beat_id'])
@@ -292,7 +292,7 @@ class Services:
             resolved = folder / ('resolved-' + resources.name + '.json')
             command.append(str(resolved))
         try:
-            status = run_stage(command, resources, memory_mib=1024, reserve_mib=3072)
+            status = run_stage(command, resources, memory_mib=STAGE_MEMORY_MIB['preflight'], reserve_mib=3072)
         except (OSError, ValueError, subprocess.SubprocessError) as error:
             raise RuntimeError('geometry resource guard blocked: ' + str(error)) from error
         if status:
@@ -333,7 +333,7 @@ class Services:
 
     def preflight(self, state, folder):
         """Run only approved code under the same limits as the full export."""
-        from pakshi.resources import run_stage
+        from pakshi.resources import run_stage, STAGE_MEMORY_MIB
         from pakshi.speech import check_speech_log
         refs = state['artifacts']
         timing = json.loads(Path(refs['timing']['path']).read_text())
@@ -346,7 +346,7 @@ class Services:
                        *module_command(sys.executable, 'pakshi.render_frames'), 'render', '-ql',
                        '-s', '--dry_run', '--disable_caching', '--progress_bar', 'none',
                        '--media_dir', home + '/media', refs['code']['path'], 'MainScene']
-            status = run_stage(command, resources, memory_mib=2048, reserve_mib=3072)
+            status = run_stage(command, resources, memory_mib=STAGE_MEMORY_MIB['preflight'], reserve_mib=3072)
         log = resources / 'process.log'
         text = log.read_text()
         if status:
@@ -356,7 +356,7 @@ class Services:
         return log
 
     def heavy(self, state, stage, attempt):
-        from pakshi.resources import run_stage
+        from pakshi.resources import run_stage, STAGE_MEMORY_MIB
         run = Path(state['run_dir'])
         settings = state['settings']
         if stage == 'speech':
@@ -371,13 +371,13 @@ class Services:
                        'HUGGINGFACE_HUB_CACHE=' + str(Path(environment['hf_home']) / 'hub')]
             probe = offline + module_command(interpreter, 'pakshi.speech_environment') + [
                      str(attempt / 'speech-prerequisites.json')]
-            if run_stage(probe, attempt / 'prerequisite-resources', memory_mib=4096, reserve_mib=3072):
+            if run_stage(probe, attempt / 'prerequisite-resources', memory_mib=STAGE_MEMORY_MIB['speech_prerequisites'], reserve_mib=3072):
                 raise ValueError(f'speech prerequisites failed; see {attempt / "prerequisite-resources/process.log"}')
             output = attempt / 'speech'
             command = module_command(interpreter, 'pakshi') + ['synthesize', str(run), str(output),
                        '--script-reviewed', '--sentence-pause', str(settings['sentence_pause'])]
             command = [*offline, *command]
-            memory = 4096
+            memory = STAGE_MEMORY_MIB['speech']
             expected = output / 'timing.json'
         elif stage == 'render':
             if not settings['allow_render']:
@@ -385,7 +385,7 @@ class Services:
             command = module_command(sys.executable, 'pakshi') + ['render', str(run), '--plan-format', 'storyboard',
                        '--speech-timing', state['artifacts']['timing']['path'], '--code-reviewed',
                        '--timeout', str(settings['render_timeout'])]
-            memory = 2048
+            memory = STAGE_MEMORY_MIB['render']
             expected = None
         else:
             expected = attempt / 'verification.json'
@@ -393,7 +393,7 @@ class Services:
                        state['artifacts']['timing']['path'], state['artifacts']['video']['path'], str(expected)]
             if settings.get('vision_model'):
                 command.append('--visual-samples')
-            memory = 1024
+            memory = STAGE_MEMORY_MIB['verification']
         status = run_stage(command, attempt / 'resources', memory_mib=memory, reserve_mib=3072)
         if status:
             raise ValueError(f'{stage} failed; see {attempt / "resources/process.log"}')

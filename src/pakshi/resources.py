@@ -7,6 +7,22 @@ import time
 import uuid
 
 
+# MiB limits for the v1 workflow, plus a 3 GiB desktop reserve.
+STAGE_MEMORY_MIB = {
+    'speech_prerequisites': 1024, 'speech': 3072, 'preflight': 1024,
+    'render': 2048, 'verification': 512,
+}
+
+
+def memory_status(memory_mib, reserve_mib=3072):
+    available = available_bytes() / 1024**3
+    required = (memory_mib + reserve_mib) / 1024
+    return dict(available_gib=round(available, 3), budget_gib=memory_mib / 1024,
+                reserve_gib=reserve_mib / 1024, required_gib=required,
+                shortfall_gib=round(max(0, required - available), 3),
+                ready=available >= required)
+
+
 def available_bytes():
     fields = dict(line.split(':', 1) for line in Path('/proc/meminfo').read_text().splitlines())
     return int(fields['MemAvailable'].split()[0]) * 1024
@@ -24,8 +40,14 @@ def run_stage(command, output, *, memory_mib=4096, reserve_mib=3072):
         raise ValueError('command and positive memory/reserve limits required')
     budget = memory_mib * 1024**2
     # Require enough headroom even if the stage consumes its entire budget.
-    if available_bytes() < budget + reserve_mib * 1024**2:
-        raise ValueError('insufficient available RAM for stage budget plus desktop reserve')
+    status = memory_status(memory_mib, reserve_mib)
+    detail = (f"available {status['available_gib']:.2f} GiB, budget {status['budget_gib']:g} GiB, "
+              f"reserve {status['reserve_gib']:g} GiB, required {status['required_gib']:g} GiB, "
+              f"shortfall {status['shortfall_gib']:.2f} GiB")
+    print('RAM guard | ' + detail, flush=True)
+    if not status['ready']:
+        raise ValueError('insufficient available RAM: ' + detail +
+                         '. Progress is saved by the workflow. Free memory and resume this run.')
     subprocess.run(['systemctl', '--user', 'show-environment'], check=True, stdout=subprocess.DEVNULL)
     if not Path('/sys/fs/cgroup/cgroup.controllers').exists():
         raise ValueError('cgroup v2 required; refusing unbounded execution')

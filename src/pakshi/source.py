@@ -3,6 +3,7 @@
 import hashlib
 import io
 import json
+import os
 from pathlib import Path
 
 
@@ -23,7 +24,7 @@ def source_metadata(data: bytes, original_path: str) -> dict:
 def prepare_source(source: Path, run_dir: Path) -> dict:
     """Create a new run directory; never overwrite an existing experiment."""
     data = source.read_bytes()
-    metadata = source_metadata(data, str(source.resolve()))
+    metadata = source_metadata(data, os.path.relpath(source.resolve(), Path.cwd()))
     run_dir.parent.mkdir(parents=True, exist_ok=True)
     run_dir.mkdir()  # Existing runs must remain intact.
     (run_dir / "source.md").write_bytes(data)

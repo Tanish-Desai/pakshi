@@ -50,6 +50,7 @@ def main() -> None:
     workflow.add_argument("--cuda-python", default="", help="Absolute installed CUDA Python for speech")
     workflow.add_argument("--hf-home", default="", help="Offline Hugging Face cache root for speech")
     workflow.add_argument("--allow-render", action="store_true", help="Permit rendering after exact-code approval")
+    workflow.add_argument("--effort", choices=("medium", "high"), help="Single-session Codex effort (default medium, start only)")
     modes = workflow.add_mutually_exclusive_group()
     modes.add_argument("--single-session", dest="single_session", action="store_true", default=None,
                        help="Use one authoring conversation (default for new runs)")
@@ -88,10 +89,10 @@ def main() -> None:
                     raise ValueError("--model currently applies to Ollama/Gemini; Codex retains its selected policy")
                 initialize(args.source, args.run_dir, cuda_python=args.cuda_python, hf_home=args.hf_home, allow_render=args.allow_render, single_session=args.single_session is not False, provider=args.provider or "codex", api_model=args.model, ollama_url=args.ollama_url or "http://localhost:11434", fallback_models=[] if args.no_fallbacks else args.fallback_model,
                            self_review=args.single_session is not False if args.self_review is None else args.self_review,
-                           vision_model=args.vision_model)
+                           vision_model=args.vision_model, effort=args.effort)
             elif args.self_review is not None or args.vision_model is not None:
                 raise ValueError("review settings apply only to start")
-            elif args.provider or args.model or args.ollama_url or args.fallback_model or args.no_fallbacks:
+            elif args.effort or args.provider or args.model or args.ollama_url or args.fallback_model or args.no_fallbacks:
                 raise ValueError("provider, model and server are start-only; resume retains saved settings")
             elif args.single_session is not None:
                 raise ValueError("workflow mode applies only to start; resume retains the saved mode")

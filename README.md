@@ -50,7 +50,7 @@ Create `runs/speech-environment.json` using your installed paths:
 
 This ignored file is local configuration. Do not copy paths into another user's
 old run directory. `--cuda-python` / `--hf-home` at start override it. Speech
-requires 4 GiB RAM headroom plus a 3 GiB desktop reserve, zero stage swap and the
+requires 3 GiB RAM headroom plus a 3 GiB desktop reserve, zero stage swap and the
 65% CUDA allocator limit. See [resource limits](docs/resources.md) and
 [offline prerequisites](docs/workflow.md#pipeline-managed-speech-prerequisites).
 
@@ -184,7 +184,7 @@ python pakshi.py workflow resume runs/my_video --decision decision.json --monito
 python pakshi.py workflow usage runs/my_video
 ```
 
-New Codex runs use Sol High. `--single-session` is accepted but no longer needed.
+Single-session Codex runs default to GPT-6.1 Sol Medium via Codex CLI. Use `--effort high` at start to select High. `--single-session` is accepted but no longer needed.
 The sequence is source snapshot → storyboard → review → measured CUDA speech →
 scene code → review → dry run → render → verification → result review. Model output cannot
 approve itself. Review decisions must bind the exact hashes shown at each pause;

@@ -82,7 +82,7 @@ for review only. The test suite does not assess student learning.
 
 Single-session mode checks cover one shared author identity across storyboard/code
 handoffs, checkpoint-like reloads and interrupted handoffs, cumulative usage
-baselines across stages, changed-context delivery, Sol High policy, direct-code
+baselines across stages, changed-context delivery, Sol Medium default, direct-code
 graph routing, visual revisions reusing speech, and retained review/render gates.
 These are synthetic checks; they do not measure animation quality.
 

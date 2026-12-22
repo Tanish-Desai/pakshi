@@ -43,3 +43,6 @@ Thumbs.db
 .coverage.*
 coverage.xml
 pip-wheel-metadata/
+
+# Private working notes
+/personal_notes.md

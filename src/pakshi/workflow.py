@@ -440,7 +440,7 @@ class Workflow:
                 event = {'node': name, 'stage': stage or name,
                          'attempt': count + 1 if stage else None,
                          'model': state['settings']['model'] if author else None,
-                         'effort': None if state['settings'].get('provider', 'codex') != 'codex' else ('high' if state['settings'].get('single_session') else 'medium' if state['version']==4 else effort_for(count)) if author else None}
+                         'effort': None if state['settings'].get('provider', 'codex') != 'codex' else (state['settings'].get('reasoning_effort', 'high') if state['settings'].get('single_session') else 'medium' if state['version']==4 else effort_for(count)) if author else None}
                 writer({**event, 'phase': 'running'})
                 try:
                     check_bindings(state)
@@ -517,7 +517,9 @@ def validate_decision(decision, payload):
                 raise ValueError('record each result check separately as passed or pending')
 
 
-def initialize(source, run, *, cuda_python='', allow_render=False, model=MODEL, structured_animation=True, hf_home='', semantic=True, single_session=False, provider='codex', api_model=None, ollama_url='http://localhost:11434', fallback_models=None, self_review=False, vision_model=None):
+def initialize(source, run, *, cuda_python='', allow_render=False, model=MODEL, structured_animation=True, hf_home='', semantic=True, single_session=False, provider='codex', api_model=None, ollama_url='http://localhost:11434', fallback_models=None, self_review=False, vision_model=None, effort=None):
+    if effort is not None and (not single_session or provider != 'codex' or effort not in ('medium', 'high')):
+        raise ValueError('--effort requires a single-session Codex run with medium or high effort')
     from pakshi.api_authoring import validate_provider
     validate_provider(provider, api_model, ollama_url)
     from pakshi.api_authoring import GEMINI_FALLBACKS
@@ -546,7 +548,7 @@ def initialize(source, run, *, cuda_python='', allow_render=False, model=MODEL, 
     dump(guides, authoring_guides(single_session=single_session, semantic=semantic))
     state = {'run_dir': str(run), 'run_id': run.name, 'version': 4 if semantic else 3, 'authoring_sessions': {},
              'settings': {'supervised_checks': single_session, 'self_review': self_review, 'vision_model': vision_model,
-                          'gemini_fallback_models': fallbacks, 'provider': provider, 'ollama_url': ollama_url, 'single_session': single_session, 'model': api_model if provider != 'codex' else 'gpt-6.1-sol' if semantic or single_session else model, 'reasoning_effort': 'medium' if semantic else CREATION_EFFORT, 'revision_effort': 'high' if single_session else REVISION_EFFORT, 'persistent_authoring': True, 'structured_animation': structured_animation,
+                          'gemini_fallback_models': fallbacks, 'provider': provider, 'ollama_url': ollama_url, 'single_session': single_session, 'model': api_model if provider != 'codex' else 'gpt-6.1-sol' if semantic or single_session else model, 'reasoning_effort': 'medium' if semantic else ((effort or 'medium') if single_session else CREATION_EFFORT), 'revision_effort': (effort or 'medium') if single_session else REVISION_EFFORT, 'persistent_authoring': True, 'structured_animation': structured_animation,
                           'cuda_python': str(Path(cuda_python).absolute()) if cuda_python else '',
                           'hf_home': str(Path(hf_home).absolute()) if hf_home else '',
                           'sentence_cues': semantic, 'sentence_pause': 0.75, 'allow_render': allow_render, 'render_timeout': 600},

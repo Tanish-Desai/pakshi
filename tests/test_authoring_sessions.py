@@ -52,6 +52,7 @@ class AuthoringTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as folder:
             root = Path(folder); note = root / 'note'; note.write_text('source')
             state = initialize(note, root / 'single', single_session=True)
+            self.assertEqual(state['settings']['reasoning_effort'], 'medium')
             guides = json.loads(Path(state['artifacts']['guides']['path']).read_text())
             self.assertIn('prompts/single-session-plan.txt', guides)
             self.assertIn('prompts/single-session-code.txt', guides)
@@ -98,7 +99,7 @@ class AuthoringTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as folder:
             root = Path(folder)
             note = root / 'note'; note.write_text('exact source')
-            state = initialize(note, root / 'run', single_session=True)
+            state = initialize(note, root / 'run', single_session=True, effort='medium')
             self.assertFalse(state['settings']['structured_animation'])
             self.assertFalse(state['settings']['sentence_cues'])
             calls = []
@@ -108,7 +109,7 @@ class AuthoringTests(unittest.TestCase):
                 turn = len(calls)
                 self.assertEqual(request.session_id, sid if turn > 1 else None)
                 self.assertEqual(request.model, 'gpt-6.1-sol')
-                self.assertEqual(request.reasoning_effort, 'high')
+                self.assertEqual(request.reasoning_effort, 'medium')
                 if turn > 1:
                     self.assertEqual(request.session_usage, {'input_tokens': (turn-1)*100})
                 return {'status': 'completed', 'artifact': 'candidate', 'metadata': {

@@ -29,6 +29,7 @@ def check():
 def doctor(provider='codex'):
     from pakshi.speech_environment import resolve
     ROOT = Path(__file__).resolve().parents[2]
+    from pakshi.resources import STAGE_MEMORY_MIB, memory_status
     checks = {}
     for name in ('langgraph', 'langgraph.checkpoint.sqlite', 'manim'):
         try:
@@ -51,5 +52,6 @@ def doctor(provider='codex'):
         checks['configured_speech_paths_and_cache'] = False
         speech_issue = str(error)
     return {'status': 'passed' if all(checks.values()) else 'needs_setup', 'checks': checks,
+            'ram_guard': {stage: memory_status(budget) for stage, budget in STAGE_MEMORY_MIB.items()},
             'speech_issue': locals().get('speech_issue'), 'model_calls': 0,
             'limits': 'Path/import checks only. CUDA, cgroups and NVENC are tested by guarded stages.'}

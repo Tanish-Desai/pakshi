@@ -136,7 +136,7 @@ Commands after script review:
 
 ```bash
 # CUDA_PYTHON is the absolute path to a CUDA-enabled environment's Python.
-venv/bin/python -m pakshi.resources --memory-mib 4096 --reserve-mib 3072 \
+venv/bin/python -m pakshi.resources --memory-mib 3072 --reserve-mib 3072 \
   NEW_SPEECH_STAGE_FOLDER -- "$CUDA_PYTHON" -m pakshi.cli synthesize \
   RUN_DIR RUN_DIR/speech-001 --script-reviewed
 # Write/review scenes.py using measured timing, with a top-level literal
@@ -152,7 +152,7 @@ select the CUDA environment explicitly rather than changing environments silentl
 The currently installed CUDA test Python is
 `runs/quick_sort_fresh_002/gpu-env/bin/python` (use its absolute path).
 
-Keep the resource wrapper: 4 GiB RAM cap, throttling above 3 GiB, zero stage
+Keep the resource wrapper: 3 GiB RAM cap, throttling above 2.25 GiB, zero stage
 swap and a 3 GiB desktop reserve. The CUDA allocator is additionally limited to
 65% of device memory; this does not cap CUDA context/other GPU allocations.
 `gpu-memory.json` retains peak allocated/reserved CUDA bytes, device and torch

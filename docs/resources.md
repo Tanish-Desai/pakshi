@@ -45,3 +45,23 @@ RAM limits do not bound VRAM; the allocator fraction excludes context and other
 GPU allocations. Do not drop the RAM guard when using CUDA. Direct synthesize
 commands still require the wrapper for resource protection; CUDA selection alone
 does not install a cgroup limit. Download installation remains the user's task.
+
+
+## V1 workflow budgets
+
+The desktop reserve stays at 3 GiB. The CUDA allocator limit stays at 65%.
+Stage swap remains disabled.
+
+| Stage | RAM budget | Required available RAM |
+|---|---:|---:|
+| Speech prerequisite check | 1 GiB | 4 GiB |
+| Kokoro CUDA narration | 3 GiB | 6 GiB |
+| Manim preflight | 1 GiB | 4 GiB |
+| Manim render and export | 2 GiB | 5 GiB |
+| Output verification | 512 MiB | 3.5 GiB |
+
+The generic resource wrapper retains its 4 GiB default. Workflow stages supply
+the limits above explicitly. Each guarded launch displays available memory,
+budget, reserve, required memory and shortfall. Doctor reports readiness for
+each stage before authoring. These revised budgets have offline routing checks;
+live speech and rendering under these limits remain to be verified.

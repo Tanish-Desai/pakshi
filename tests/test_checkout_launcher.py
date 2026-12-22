@@ -25,7 +25,7 @@ class CheckoutTests(unittest.TestCase):
                 self.assertEqual(result.returncode, 0, result.stderr)
                 return result.stdout
             self.assertIn('workflow', run('--help'))
-            self.assertEqual(run('--version').strip(), '0.1.0')
+            self.assertEqual(run('--version').strip(), '1.0.0')
             note = Path(folder) / 'note.md'; note.write_text('Exact source.\n')
             target = Path(folder) / 'run'
             run('prepare', str(note), str(target))

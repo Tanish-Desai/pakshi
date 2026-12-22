@@ -192,7 +192,7 @@ class GraphTests(unittest.TestCase):
                 Path(command[-1]).write_text('{}')
             return 0
         with patch('pakshi.speech_environment.resolve', return_value={'cuda_python': sys.executable, 'hf_home': str(self.root)}), patch('pakshi.resources.run_stage', side_effect=fake_stage) as guard:
-            for stage, memory in [('speech', 4096), ('render', 2048), ('verify', 1024)]:
+            for stage, memory in [('speech', 3072), ('render', 2048), ('verify', 512)]:
                 attempt = self.run / stage
                 attempt.mkdir()
                 Services().heavy(state, stage, attempt)

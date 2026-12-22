@@ -57,7 +57,7 @@ class SpeechEnvironmentTests(unittest.TestCase):
         self.assertIn('pakshi.speech_environment', command)
         self.assertIn('HF_HOME=' + str(self.cache), command)
         self.assertIn('HF_HUB_OFFLINE=1', command)
-        self.assertEqual(guard.call_args.kwargs, {'memory_mib': 4096, 'reserve_mib': 3072})
+        self.assertEqual(guard.call_args.kwargs, {'memory_mib': 1024, 'reserve_mib': 3072})
         self.assertFalse((self.root / 'speech').exists())
 
     def test_missing_cache_stops_before_any_guarded_process(self):
