@@ -65,9 +65,10 @@ LLM for pause intent, pause duration, reading holds or estimated seconds.
 The generated timing manifest records source/storyboard hashes, segment IDs,
 exact TTS input, provider/voice/settings, clip paths/hashes, measured duration,
 start/end times and the one-second inter-segment gaps. Segment starts follow the
-previous clip's end plus one second. No word timestamps or alignment service
-are required for this first version; cues operate at segment boundaries or over
-the segment, without claiming exact word-level synchronization.
+previous clip's end plus one second. New synthesis retains Kokoro's predicted
+word/token boundaries as sentence-local sample offsets in each sentence's `words`
+list, copied into the timing manifest. These are model-derived estimates, not
+independently measured word alignment; scene/beat timing still follows audio duration.
 
 Narration controls scene/beat boundaries: the visual explanation must remain
 active until its narration has finished. It does not set animation speed or
@@ -101,9 +102,19 @@ pakshi export-subtitles RUN_DIR TIMING_JSON RUN_DIR/media/attempt-001/MainScene.
 
 SRT uses numbered cues and comma millisecond timestamps; WebVTT is retained for
 browser `<track>` integration. The exporter validates source/audio bindings,
-uses measured sentence cues (or beat cues for historical recordings), leaves
+uses retained word boundaries for new recordings, leaves
 gaps uncued and refuses to overwrite existing files. Neither export changes
 narration, timing, code or video; no rerender or new synthesis is required.
+New word-timed subtitles use at most two explicit lines per entry, each at most
+42 characters, with breaks at word boundaries and a preference for punctuation.
+Entries start at their first word and end at their last word; sentence, beat and
+internal Kokoro output offsets are included. Invalid or missing new word timings
+stop export rather than inventing synchronization. A single word longer than the
+two-line budget is rejected. Player window width and font size can still cause
+additional wrapping. Historical recordings without word data retain their existing
+sentence/beat cues; exporting them does not recover word timings. Existing media
+and sidecars are not changed automatically.
+
 Verification still retains its historical `narration.vtt` review artifact.
 
 Editing spoken text or TTS settings invalidates clips and downstream timing.

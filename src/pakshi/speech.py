@@ -6,6 +6,7 @@ from pathlib import Path
 import wave
 
 from pakshi.storyboard import check_storyboard
+from pakshi.word_timing import retain_words, validate_words
 
 RATE = 24000
 VOICE = 'af_aoede'
@@ -91,6 +92,9 @@ def validate_timing(run_dir, path):
             raise ValueError('speech clip hash or measured timing differs')
         if segment['duration_seconds'] != len(data)/2/RATE:
             raise ValueError('speech duration differs from measured samples')
+        if manifest['settings'].get('word_timing') == 'kokoro-predicted-v1':
+            if not segment.get('sentences') or any('words' not in s for s in segment['sentences']):
+                raise ValueError('missing retained Kokoro word timestamps')
         if 'sentences' in segment:
             check_sentences(run_dir, segment, manifest['settings']['sentence_pause_seconds'], data)
         cursor += len(data)//2
@@ -138,6 +142,7 @@ def synthesize(run_dir, folder, sentence_pause=0.75):
                 'voice': VOICE, 'language': 'a', 'speed': 1, 'device': 'cuda',
                 'gpu_memory_fraction': GPU_MEMORY_FRACTION,
                 'sentence_pause_seconds': sentence_pause,
+                'word_timing': 'kokoro-predicted-v1',
                 'model_revision': MODEL_REVISION, 'model_files': {name: digest(Path(path)) for name,path in paths.items()}}
     (folder / 'input.json').write_text(json.dumps({'settings': settings, 'storyboard_sha256': report['storyboard_sha256'], 'narration': report['narration']}, indent=2))
     import spacy
@@ -157,7 +162,8 @@ def synthesize(run_dir, folder, sentence_pause=0.75):
             clip = folder / f'{line["id"]}.sentence-{index+1:02d}.wav'
             save_pcm(clip, data)
             pieces.append({'text': text, 'audio': str(clip.relative_to(run_dir)),
-                           'audio_sha256': digest(clip), 'data': data})
+                           'audio_sha256': digest(clip), 'data': data,
+                           'words': retain_words(outputs, text)})
         data, sentences = join_sentences(pieces, sentence_pause)
         save_pcm(folder / f'{line["id"]}.wav', data)
         (folder / f'{line["id"]}.sentences.json').write_text(json.dumps(sentences, indent=2))
@@ -205,7 +211,10 @@ def check_sentences(run_dir, segment, pause, data):
         path = (run_dir / sentence['audio']).resolve()
         if not path.is_relative_to(run_dir.resolve()) or digest(path) != sentence['audio_sha256']:
             raise ValueError('sentence audio path/hash differs')
-        pieces.append({**sentence, 'data': pcm(path)})
+        sentence_data = pcm(path)
+        if 'words' in sentence:
+            validate_words(sentence['words'], sentence['text'], len(sentence_data)//2)
+        pieces.append({**sentence, 'data': sentence_data})
     joined, expected = join_sentences(pieces, pause)
     if joined != data or expected != segment['sentences'] or ' '.join(s['text'] for s in expected) != segment['text']:
         raise ValueError('sentence timing/text/audio differs from beat')

@@ -126,7 +126,8 @@ class SpeechTests(unittest.TestCase):
         from pakshi.speech import join_sentences,check_sentences
         pieces=[{'text':'First sentence.','audio':'speech/shop.b0.voice.wav',
                  'audio_sha256':digest(self.folder/'shop.b0.voice.wav'),
-                 'data':pcm(self.folder/'shop.b0.voice.wav')},
+                 'data':pcm(self.folder/'shop.b0.voice.wav'),
+                 'words':[{'text':'First sentence.','start_sample':100,'end_sample':11000}]},
                 {'text':'Second sentence.','audio':'speech/shop.b1.voice.wav',
                  'audio_sha256':digest(self.folder/'shop.b1.voice.wav'),
                  'data':pcm(self.folder/'shop.b1.voice.wav')}]
@@ -135,4 +136,8 @@ class SpeechTests(unittest.TestCase):
         self.assertEqual(audio[24000:60000],bytes(36000))
         segment={'sentences':sentences,'text':'First sentence. Second sentence.'}
         check_sentences(self.run,segment,.75,audio)
+        self.assertEqual(sentences[0]['words'], pieces[0]['words'])
+        sentences[0]['words'][0]['end_sample'] = 13000
+        with self.assertRaises(ValueError):check_sentences(self.run,segment,.75,audio)
+        sentences[0]['words'][0]['end_sample'] = 11000
         with self.assertRaises(ValueError):check_sentences(self.run,segment,.5,audio)

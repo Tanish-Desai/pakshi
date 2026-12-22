@@ -1,6 +1,9 @@
 """External subtitles from measured speech; never burned into the video."""
 from html import escape
 from pathlib import Path
+import textwrap
+
+from pakshi.word_timing import validate_words
 
 from pakshi.speech import RATE, validate_timing
 
@@ -13,6 +16,42 @@ def timestamp(samples):
     return f'{hours:02}:{minutes:02}:{seconds:02}.{milliseconds:03}'
 
 
+
+LINE_WIDTH = 42
+
+
+def subtitle_chunks(cue):
+    """Use retained words; historical sentence/beat cues remain unchanged."""
+    if 'words' not in cue:
+        return [cue]
+    words = cue['words']
+    validate_words(words, cue['text'], cue['end_sample'] - cue['start_sample'])
+    chunks, pending = [], []
+
+    def wrapped(group):
+        return textwrap.wrap(' '.join(w['text'] for w in group), width=LINE_WIDTH,
+                             break_long_words=True, break_on_hyphens=False)
+
+    def emit():
+        chunks.append({'text': '\n'.join(wrapped(pending)),
+                       'start_sample': cue['start_sample'] + pending[0]['start_sample'],
+                       'end_sample': cue['start_sample'] + pending[-1]['end_sample']})
+
+    for word in words:
+        if len(wrapped([word])) > 2:
+            raise ValueError('a subtitle word exceeds the two-line text budget')
+        if pending and len(wrapped(pending + [word])) > 2:
+            emit()
+            pending = []
+        pending.append(word)
+        # Prefer a phrase boundary once the entry occupies its second line.
+        if len(wrapped(pending)) == 2 and word['text'].endswith((',', ';', ':', '.', '!', '?')):
+            emit()
+            pending = []
+    if pending:
+        emit()
+    return chunks
+
 def export_subtitles(run_dir, timing_path, output):
     """Select SRT or WebVTT by extension; preserve measured sentence/beat cues."""
     output = Path(output)
@@ -23,7 +62,8 @@ def export_subtitles(run_dir, timing_path, output):
     lines = ['WEBVTT', ''] if kind == '.vtt' else []
     number = 0
     for segment in manifest['segments']:
-        cues = segment.get('sentences') or [segment]
+        cues = [chunk for cue in (segment.get('sentences') or [segment])
+                for chunk in subtitle_chunks(cue)]
         for cue in cues:
             start, end = cue['start_sample'], cue['end_sample']
             if 'sentences' in segment:
