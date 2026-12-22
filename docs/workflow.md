@@ -58,7 +58,7 @@ New CLI runs default to single-session mode. `--single-session` remains an expli
 
 ```bash
 venv/bin/python pakshi.py workflow start runs/my_single_session \
-  --source notes/M4_03_RDS_MultiAZ_and_Read_Replicas.md \
+  --source examples/workflow_setup/source.md \
   --single-session --monitor
 ```
 
@@ -152,7 +152,7 @@ request** and stops for storyboard review:
 
 ```bash
 venv/bin/python pakshi.py workflow start runs/my_workflow \
-  --source notes/M4_03_RDS_MultiAZ_and_Read_Replicas.md \
+  --source examples/workflow_setup/source.md \
   --cuda-python /absolute/path/to/cuda-environment/bin/python
 ```
 
@@ -363,7 +363,7 @@ Add `--monitor` to an executing command:
 
 ```bash
 venv/bin/python pakshi.py workflow start runs/my_chapter \
-  --source notes/my_chapter.md --monitor
+  --source examples/workflow_setup/source.md --monitor
 
 venv/bin/python pakshi.py workflow resume runs/my_chapter \
   --decision storyboard-approval.json --monitor

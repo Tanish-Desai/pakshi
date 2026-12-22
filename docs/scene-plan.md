@@ -9,7 +9,7 @@ The earlier JSON prompt is preserved as `prompts/plan-v1.txt`.
 Save each experiment in its own run folder. First prepare the chapter:
 
 ```bash
-pakshi prepare notes/M4_03_RDS_MultiAZ_and_Read_Replicas.md runs/multi_az_001
+pakshi prepare examples/workflow_setup/source.md runs/multi_az_001
 ```
 
 The destination must not exist. A new attempt uses a new folder; there is no

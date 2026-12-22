@@ -34,11 +34,11 @@ Ollama and Gemini use direct HTTP APIs and require an explicit model name:
 
 ```bash
 # Use a model already installed in your Ollama server; no automatic pull.
-python pakshi.py workflow start runs/local_video --source notes/extra/Quick_Sort.md \
+python pakshi.py workflow start runs/local_video --source examples/workflow_setup/source.md \
   --provider ollama --model YOUR_INSTALLED_MODEL --allow-render --monitor
 
 # Set GEMINI_API_KEY privately in your shell, then select your accessible model.
-python pakshi.py workflow start runs/gemini_video --source notes/extra/LSTM.md \
+python pakshi.py workflow start runs/gemini_video --source examples/workflow_setup/source.md \
   --provider gemini --model YOUR_GEMINI_MODEL --allow-render --monitor
 
 python pakshi.py doctor --provider gemini

@@ -210,14 +210,10 @@ Declared classifications and estimates need human/assistant judgment.
   remain open rather than being silently invented by code generation.
 
 This review cannot establish rendered legibility, movement, or comfortable
-pacing. Those require render checks and playback, measured against the
-QuickSort explanation-quality target in the workplan. A format example is not
+pacing. Those require render checks and playback. A format example is not
 a full-chapter result or an end-to-end workflow test.
 
-See [the blank template](storyboard-template.md) and the
-[v2 RDS example](../examples/storyboard_rds_v2/storyboard.md).
-The [v1 RDS excerpt](../examples/storyboard_rds/storyboard.md) remains historical;
-it does not contain the new choice fields.
+Use [the blank template](storyboard-template.md) to plan a new explanation.
 
 ## Camera focus planning
 
