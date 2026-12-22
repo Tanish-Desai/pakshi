@@ -11,12 +11,6 @@ python pakshi.py
 python pakshi.py generate ~/Notes/quicksort.md
 ```
 
-Take the [Quicksort notes](notes/extra/Quick_Sort.md). The first partition puts
-the pivot `2` in its final position, but the values to its right are still
-`[7, 9, 8, 3]`. An animation can follow the swaps, hold the pivot in place,
-and show exactly which part of the array still needs sorting. Each step in
-the storyboard points back to the passage it explains.
-
 ## How it works
 
 By default, one model conversation stays with the project from the first
@@ -165,7 +159,7 @@ inspection of generated Python before local execution.
 
 ```bash
 python pakshi.py workflow start runs/my_video \
-  --source notes/extra/Quick_Sort.md --allow-render --monitor
+  --source /path/to/your-topic.md --allow-render --monitor
 ```
 
 The default is **GPT-6.1 Sol Medium** via Codex CLI. Use `--model` and

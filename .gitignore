@@ -59,3 +59,12 @@ SUGGESTIONS.md
 /docs/sol-high-single-session.md
 /docs/sol-medium-explanation-baseline.md
 /docs/v1-readiness.md
+
+# Private input notes, derived examples and local experiments
+/notes/
+/examples/storyboard_rds/
+/examples/storyboard_rds_v2/
+/examples/multi_az/
+/examples/shared_render/
+/binary_search.py
+/scratch/
